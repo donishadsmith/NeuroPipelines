@@ -71,15 +71,45 @@ if st.button("Run Pipeline", type="primary"):
         (
             st.session_state.afni_output_text,
             st.session_state.sphere_output,
+            st.session_state.html,
         ) = run_pipeline(**kwargs)
 
+        st.session_state.current_coordinate = [X, Y, Z]
+
+if st.session_state.get("html"):
+    st.divider()
+
+    current_x, current_y, current_z = st.session_state.current_coordinate
+    st.markdown(
+        f"## 3D visualization of MNI Coordinate ({current_x}, {current_y}, {current_z})",
+        text_alignment="center",
+    )
+
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
+        st.iframe(st.session_state.get("html"))
+
+    st.caption(
+        "**Note**: The 3D visualization uses an adult brain, regardless of the selected cohort.",
+        text_alignment="center",
+    )
+
+    st.divider()
+
 if st.session_state.get("afni_output_text"):
+    st.markdown("## AFNI whereami output", text_alignment="center")
+
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
         st.text(st.session_state.get("afni_output_text"), text_alignment="center")
 
+    st.divider()
+
     if output := st.session_state.get("sphere_output"):
-        has_figure = False
+        st.markdown(
+            "## Distance between MNI coordinate and closest label",
+            text_alignment="center",
+        )
 
         for content in output.values():
             if sphere_filename := content.get("afni_sphere_filename"):
@@ -89,8 +119,7 @@ if st.session_state.get("afni_output_text"):
                 st.pyplot(sphere_figure)
                 has_figure = True
 
-        if has_figure:
-            st.caption(
-                "**Note:** In each figure, the radius of the red sphere matches the distance "
-                "from the coordinate to the closest label in that atlas."
-            )
+        st.caption(
+            "**Note**: The radius of each red sphere equals the distance to the closest label in that atlas.",
+            text_alignment="center",
+        )

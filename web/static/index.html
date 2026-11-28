@@ -102,10 +102,8 @@
             #transform_text {
                 font-size: 20px;
                 text-align: center;
-                border: 2px solid #F2F0EF;
                 padding: 16px;
                 width: fit-content;
-                border-radius: 6px;
                 margin: 0 auto 30px;
                 white-space: pre-line;
                 max-width: 900px;
@@ -193,6 +191,27 @@
                 max-width: 600px;
                 height: 450px;
                 border: none;
+            }
+
+            #transform_text:not(:empty)::before {
+                content: "Talairach coordinate to MNI coordinate";
+                display: block;
+                margin-bottom: 20px;
+            }
+
+            #transform_text:not(:empty) {
+                margin-bottom: 20px;
+                border-top: 2px solid #F2F0EF;
+                padding-top: 40px;
+                margin: 0 auto 40px;
+                max-width: 900px;
+            }
+
+            #viewer:not(:empty) {
+                border-top: 2px solid #F2F0EF;
+                padding-top: 40px;
+                margin: 0 auto 40px;
+                max-width: 900px;
             }
 
             #viewer:not(:empty) {

@@ -2,6 +2,8 @@ import requests, re
 from functools import lru_cache
 from pathlib import Path
 
+from nilearn import plotting
+
 from _general_utils import _check_coordinate, get_template_imgs
 
 TARGETS_DICT = {
@@ -65,6 +67,15 @@ def identify_target(output_text):
         )
 
     return new_dict
+
+
+def get_html(coordinate: list[int]) -> str:
+    view = plotting.view_markers(
+        [coordinate],
+        marker_size=10,
+    )
+
+    return view.get_standalone()
 
 
 def run_pipeline(cohort, mni_coordinate, plot_dst_dir):
@@ -143,4 +154,4 @@ def run_pipeline(cohort, mni_coordinate, plot_dst_dir):
                 }
             )
 
-    return response, output
+    return response, output, get_html(mni_coordinate)
