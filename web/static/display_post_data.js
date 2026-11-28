@@ -8,6 +8,7 @@ const FIGURES = /** @type {HTMLElement} */ (document.getElementById("figures"));
 const TRANSFORM_TEXT = /** @type {HTMLElement} */ (document.getElementById("transform_text"));
 const ERROR = /** @type {HTMLElement} */ (document.getElementById("error"));
 const ERROR_MESSAGE = /** @type {HTMLElement} */ (document.getElementById("error_message"));
+const VIEWER = /** @type {HTMLElement} */ (document.getElementById("viewer"));
 
 /** @type {boolean} */
 let SUBMISSION_IN_PROGRESS = false;
@@ -96,6 +97,7 @@ function reset_output() {
     TRANSFORM_TEXT.textContent = "";
     TEXT_OUTPUT.textContent = "";
     FIGURES.replaceChildren();
+    VIEWER.replaceChildren();
 }
 
 /**
@@ -103,9 +105,9 @@ function reset_output() {
  * @param {string | null} error_message
  */
 async function render_content(response, error_message) {
-    reset_output();
-
     try {
+        reset_output();
+
         if (error_message || !response) {
             ERROR.hidden = false;
             ERROR_MESSAGE.textContent = error_message;
@@ -116,6 +118,16 @@ async function render_content(response, error_message) {
         let body = (await response.json());
         TRANSFORM_TEXT.textContent = body.coordinate_transform_text !== "Placeholder" ? body.coordinate_transform_text : "";
         TEXT_OUTPUT.textContent = body.afni_text;
+
+        VIEWER.insertAdjacentHTML("beforeend",
+            `
+                <p>3D visualization of MNI Coordinate (${body.coordinate[0]}, ${body.coordinate[1]}, ${body.coordinate[2]})</p>
+
+                ${body.iframe}
+
+                <p>Note: The 3D visualization uses an adult brain, regardless of the selected cohort.</p>
+            `
+        )
 
         for (const figure of body.atlases) {
             if (!figure) {
@@ -134,7 +146,7 @@ async function render_content(response, error_message) {
         if (body.atlases.some(Boolean)) {
             FIGURES.insertAdjacentHTML("beforeend",
             `
-                <p>Note: In each figure, the radius of the red sphere matches the distance from the coordinate to the closest label in that atlas.</p>
+                <p>Note: The radius of each red sphere equals the distance to the closest label in that atlas.</p>
             `
             );
         }

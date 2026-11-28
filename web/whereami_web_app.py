@@ -9,6 +9,7 @@ from bidsaid.logging import setup_logger
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from nilearn import plotting
 
 from whereami_web import run_pipeline
 
@@ -167,7 +168,7 @@ def to_base64(figure) -> str:
 @lru_cache(maxsize=256)
 def cached_lookup(
     cohort: str, x: int, y: int, z: int, coordinate_space: str, transform_method: str
-) -> dict:
+) -> tuple[dict, list[int]]:
     if not PROGRESS.acquire(blocking=False):
         raise HTTPException(503, "Server is busy, try again soon.")
 
@@ -207,7 +208,18 @@ def cached_lookup(
         "afni_text": afni_text,
         "coordinate_transform_text": coordinate_transform_text,
         "atlases": atlases,
-    }
+    }, coordinate
+
+
+# the string is about 2.76 mb so i think i probably should have caddy compress this to be safe
+def get_iframe(coordinate: list[int]) -> str:
+    view = plotting.view_markers(
+        [coordinate],
+        marker_size=10,
+    )
+    iframe = view.get_iframe(width=600, height=500)
+
+    return iframe.replace("<iframe ", '<iframe scrolling="no" ', 1)
 
 
 @app.post("/lookup")
@@ -215,7 +227,7 @@ def lookup(parameters: LookupParameters, request: Request):
     check_rate_limit(request)
 
     try:
-        return cached_lookup(
+        output, coordinate = cached_lookup(
             parameters.cohort,
             parameters.x,
             parameters.y,
@@ -223,6 +235,8 @@ def lookup(parameters: LookupParameters, request: Request):
             parameters.coordinate_space,
             parameters.transform_method,
         )
+
+        return {**output, "iframe": get_iframe(coordinate), "coordinate": coordinate}
     except HTTPException:
         raise
     except requests.HTTPError as error:

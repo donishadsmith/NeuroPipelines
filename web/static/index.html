@@ -187,6 +187,66 @@
                 max-width: 100%;
                 height: auto;
             }
+
+            #viewer iframe {
+                width: 100%;
+                max-width: 600px;
+                height: 450px;
+                border: none;
+            }
+
+            #viewer:not(:empty) {
+                border-bottom: 2px solid #F2F0EF;
+                padding-bottom: 40px;
+                margin: 0 auto 40px;
+                max-width: 900px;
+            }
+
+            #viewer {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+
+            #viewer p {
+                text-align: center;
+                margin-bottom: 0;
+            }
+
+            #figures:not(:empty)::before {
+                content: "Distance between MNI coordinate and closest label";
+                display: block;
+                text-align: center;
+            }
+
+            #text_output:not(:empty)::before {
+                content: "AFNI whereami output";
+                display: block;
+                font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
+                margin-bottom: 20px;
+            }
+
+            #text_output:not(:empty)::after {
+                content: "";
+                display: block;
+                border-bottom: 2px solid #F2F0EF;
+                max-width: 900px;
+                margin: 40px auto;
+            }
+
+            @media (max-width: 600px) {
+                #viewer iframe {
+                    height: 320px;
+                }
+            }
+
+            #viewer p:first-child {
+                margin-bottom: 20px;
+            }
+
+            #figures:not(:empty)::before {
+                margin-bottom: -20px;
+            }
         </style>
     </head>
     <body>
@@ -263,6 +323,8 @@
         </div>
 
         <p id="transform_text"></p>
+
+        <div id="viewer"></div>
 
         <pre id="text_output"></pre>
 
