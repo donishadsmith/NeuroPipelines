@@ -62,6 +62,7 @@ def run_afni(x: int, y: int, z: int) -> str:
 
     return output.stdout
 
+
 @app.post("/afni")
 def whereami(coordinate: Coordinate, request: Request) -> dict[str, str]:
     check_rate_limit(request)

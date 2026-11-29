@@ -9,6 +9,9 @@ const TRANSFORM_TEXT = /** @type {HTMLElement} */ (document.getElementById("tran
 const ERROR = /** @type {HTMLElement} */ (document.getElementById("error"));
 const ERROR_MESSAGE = /** @type {HTMLElement} */ (document.getElementById("error_message"));
 const VIEWER = /** @type {HTMLElement} */ (document.getElementById("viewer"));
+const COORDINATE_SPACE = /** @type {HTMLSelectElement} */ (document.getElementById("coordinate_space"));
+const TRANSFORM_METHOD = /** @type {HTMLSelectElement} */ (document.getElementById("transform_method"));
+const TRANSFORM_FIELD = /** @type {HTMLCollectionOf<HTMLElement>} */ (document.getElementsByClassName("transform_method_field"));
 
 /** @type {boolean} */
 let SUBMISSION_IN_PROGRESS = false;
@@ -100,6 +103,10 @@ function reset_output() {
     VIEWER.replaceChildren();
 }
 
+function update_transform_field() {
+    TRANSFORM_FIELD[0].style.visibility = COORDINATE_SPACE.value === "Talairach" ? "visible": "hidden";
+}
+
 /**
  * @param {Response | null} response
  * @param {string | null} error_message
@@ -182,8 +189,8 @@ async function handle_submission(press) {
         /** @type {HTMLInputElement} */ (document.getElementById("x")).valueAsNumber,
         /** @type {HTMLInputElement} */ (document.getElementById("y")).valueAsNumber,
         /** @type {HTMLInputElement} */ (document.getElementById("z")).valueAsNumber,
-        /** @type {HTMLSelectElement} */ (document.getElementById("coordinate_space")).value,
-        /** @type {HTMLSelectElement} */ (document.getElementById("transform_method")).value,
+        /** @type {HTMLSelectElement} */ (COORDINATE_SPACE).value,
+        /** @type {HTMLSelectElement} */ (TRANSFORM_METHOD).value,
     );
 
     post_request.display();
@@ -194,5 +201,9 @@ async function handle_submission(press) {
 }
 
 (() => {
+    update_transform_field();
+
+    COORDINATE_SPACE.addEventListener("change", update_transform_field);
+
     FORM.addEventListener("submit", handle_submission);
 })();

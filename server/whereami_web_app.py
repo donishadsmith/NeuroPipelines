@@ -124,7 +124,7 @@ def create_transform_text(
         f"Transformed the original Talairach coordinates ({original_text}) to MNI space "
         f"({transformed_text}) using the {transform_method} method.\n\n "
         "IMPORTANT: Talairach to MNI transforms are approximate and can be off by several millimeters. "
-        "Coordinates near the cortical surface may land at the edge of the brain or just outside it."
+        "Coordinates near the cortical surface may land at the edge of the brain or outside it."
     )
 
 

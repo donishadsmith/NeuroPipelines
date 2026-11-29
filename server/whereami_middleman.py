@@ -36,6 +36,7 @@ TARGETS_DICT = {
     },
 }
 
+
 def _check_coordinate(coordinate):
     if not all([_is_float(x) for x in coordinate]):
         coordinate = list(map(str, coordinate))
@@ -88,7 +89,7 @@ def identify_target(output_text):
     return new_dict
 
 
-def run_pipeline(cohort, mni_coordinate, plot_dst_dir, query = None):
+def run_pipeline(cohort, mni_coordinate, plot_dst_dir, query=None):
     import nibabel as nib, matplotlib.pyplot as plt
     from nilearn.plotting import plot_roi
     from matplotlib.colors import ListedColormap
@@ -98,7 +99,11 @@ def run_pipeline(cohort, mni_coordinate, plot_dst_dir, query = None):
 
     _check_coordinate(mni_coordinate)
 
-    response = query_afni(mni_coordinate[0], mni_coordinate[1], mni_coordinate[2]) if query is None else query(mni_coordinate[0], mni_coordinate[1], mni_coordinate[2])
+    response = (
+        query_afni(mni_coordinate[0], mni_coordinate[1], mni_coordinate[2])
+        if query is None
+        else query(mni_coordinate[0], mni_coordinate[1], mni_coordinate[2])
+    )
     output_text = [x.strip() for x in response.split("\n") if len(x) > 0]
     target_dict = identify_target(output_text)
 
