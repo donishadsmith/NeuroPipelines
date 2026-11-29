@@ -11,8 +11,10 @@ jobs:
         include:
           - runner: ubuntu-24.04
             arch: amd64
+            repo: afni-with-r
           - runner: ubuntu-24.04-arm
             arch: arm64
+            repo: afni
 
     runs-on: ${{matrix.runner}}
 
@@ -37,5 +39,5 @@ jobs:
 
       - name: Push
         run: |
-          docker tag afni-build ${{ vars.DOCKER_USERNAME }}/afni-with-r:${{ steps.afni.outputs.version }}-${{ matrix.arch }}
-          docker push ${{ vars.DOCKER_USERNAME }}/afni-with-r:${{ steps.afni.outputs.version }}-${{ matrix.arch }}
+          docker tag afni-build ${{ vars.DOCKER_USERNAME }}/${{ matrix.repo }}:${{ steps.afni.outputs.version }}-${{ matrix.arch }}
+          docker push ${{ vars.DOCKER_USERNAME }}/${{ matrix.repo }}:${{ steps.afni.outputs.version }}-${{ matrix.arch }}

@@ -61,7 +61,7 @@ ENV AFNI_DIR=/opt/afni
 
 # Based on tcsh @update.afni.binaries -help
 # -bindir ABIN          : set AFNI binary directory to ABIN
-RUN if [ "TARGETARCH" = "arm64" ]; then package=linux_ubuntu_24_ARM; else package=linux_ubuntu_24_64; fi && \
+RUN if [ "$TARGETARCH" = "arm64" ]; then package=linux_ubuntu_24_ARM; else package=linux_ubuntu_24_64; fi && \
     curl -O https://afni.nimh.nih.gov/pub/dist/bin/misc/@update.afni.binaries && \
     tcsh @update.afni.binaries -package $package -do_extras -bindir $AFNI_DIR
 
@@ -70,6 +70,6 @@ ENV R_LIBS=$AFNI_DIR/R
 
 RUN mkdir $R_LIBS
 
-RUN rPkgsInstall -pkgs ALL
+RUN if [ "$TARGETARCH" != "arm64" ]; then rPkgsInstall -pkgs ALL; fi
 
 CMD ["bash"]
