@@ -1,0 +1,41 @@
+name: Deploy Image To Docker Hub
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+
+    runs-on: ${{matrix.runner}}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
+
+      - name: Build image
+        run: docker build -t afni-build -f docker/afni/Dockerfile .
+        
+      - name: Get AFNI version
+        id: afni
+        run: |
+          version=$(docker run --rm afni-build afni -vnum | sed 's/^AFNI_//')
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Push
+        run: |
+          docker tag afni-build ${{ vars.DOCKER_USERNAME }}/afni-with-r:${{ steps.afni.outputs.version }}-${{ matrix.arch }}
+          docker push ${{ vars.DOCKER_USERNAME }}/afni-with-r:${{ steps.afni.outputs.version }}-${{ matrix.arch }}

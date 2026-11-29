@@ -2,6 +2,8 @@
 
 FROM ubuntu:24.04
 
+ARG TARGETARCH
+
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=en_GB.UTF-8
 
@@ -59,8 +61,9 @@ ENV AFNI_DIR=/opt/afni
 
 # Based on tcsh @update.afni.binaries -help
 # -bindir ABIN          : set AFNI binary directory to ABIN
-RUN curl -O https://afni.nimh.nih.gov/pub/dist/bin/misc/@update.afni.binaries && \
-    tcsh @update.afni.binaries -package linux_ubuntu_24_64 -do_extras -bindir $AFNI_DIR
+RUN if [ "TARGETARCH" = "arm64" ]; then package=linux_ubuntu_24_ARM; else package=linux_ubuntu_24_64; fi && \
+    curl -O https://afni.nimh.nih.gov/pub/dist/bin/misc/@update.afni.binaries && \
+    tcsh @update.afni.binaries -package $package -do_extras -bindir $AFNI_DIR
 
 ENV PATH=$AFNI_DIR:$PATH
 ENV R_LIBS=$AFNI_DIR/R

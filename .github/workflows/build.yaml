@@ -3,6 +3,7 @@ name: Build app
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
 jobs:
   windows:
