@@ -24,12 +24,12 @@ docker build -t fsl -f  .\docker\fsl\Dockerfile .
 
 To build an Apptainer/Singularity image on the HPC:
 
-For AFNI:
+For AFNI (only for x64):
 ```bash
 apptainer build afni.simg docker://donishadsmith/afni-with-r:26.0.09
 ```
 
-For FSL with Octave + Palm:
+For FSL with Octave + Palm (only for x64):
 ```bash
 apptainer build fsl.simg docker://donishadsmith/fsl-palm:0.0.1
 ```

@@ -29,7 +29,7 @@ jobs:
 
       - name: Build image
         run: docker build -t afni-build -f docker/afni/Dockerfile .
-        
+
       - name: Get AFNI version
         id: afni
         run: |

@@ -2,11 +2,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-sys.path.insert(0, str(Path(__file__).parent.parent / "afni_whereami"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "server"))
 
 import streamlit as st
 from _streamlit_utils import _select_content
-from whereami import run_pipeline
+from whereami_middleman import run_pipeline
 
 
 def clear_dir():
@@ -68,12 +68,19 @@ kwargs = {
 
 if st.button("Run Pipeline", type="primary"):
     with st.spinner("Processing..."):
+
         (
             st.session_state.afni_output_text,
             st.session_state.sphere_output,
-            st.session_state.html,
         ) = run_pipeline(**kwargs)
 
+        from nilearn import plotting
+        import matplotlib.pyplot as plt
+
+        plt.close("all")
+
+        view = plotting.view_markers([[X, Y, Z]], marker_size=10)
+        st.session_state.html = view.get_standalone()
         st.session_state.current_coordinate = [X, Y, Z]
 
 if st.session_state.get("html"):
@@ -111,6 +118,8 @@ if st.session_state.get("afni_output_text"):
             text_alignment="center",
         )
 
+        has_figure = False
+
         for content in output.values():
             if sphere_filename := content.get("afni_sphere_filename"):
                 st.success(f"Plot saved to: {sphere_filename}")
@@ -119,7 +128,8 @@ if st.session_state.get("afni_output_text"):
                 st.pyplot(sphere_figure)
                 has_figure = True
 
-        st.caption(
-            "**Note**: The radius of each red sphere equals the distance to the closest label in that atlas.",
-            text_alignment="center",
-        )
+        if has_figure:
+            st.caption(
+                "**Note**: The radius of each red sphere equals the distance to the closest label in that atlas.",
+                text_alignment="center",
+            )

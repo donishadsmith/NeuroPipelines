@@ -21,9 +21,10 @@ APP_DIRS = [
     "move_files",
     "nih_toolbox",
     "templates",
+    "server",
 ]
 
-SKIP_DIRS = {"__pycache__", "api"}
+SKIP_DIRS = {"__pycache__"}
 SKIP_SUFFIXES = {".sb", ".md", ".pyc"}
 
 EXTRA_IMPORTS = ["openpyxl", "tkinter.filedialog"]

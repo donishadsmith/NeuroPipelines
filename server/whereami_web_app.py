@@ -1,5 +1,4 @@
-import base64, io, threading, time, requests
-from collections import defaultdict, deque
+import base64, io, threading, requests
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -11,15 +10,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from nilearn import plotting
 
-from whereami_web import run_pipeline
+from whereami_middleman import run_pipeline
+from _server_utils import check_rate_limit
+from whereami_podman import run_afni
 
 matplotlib.use("Agg")
 
 LGR = setup_logger(__name__)
 
-REQUESTS_LIMIT = 30
-RECENT_REQUESTS: dict[str, deque] = defaultdict(deque)
-RATE_LOCK = threading.Lock()
 PIPELINE_LOCK = threading.Lock()
 PROGRESS = threading.BoundedSemaphore(5)
 
@@ -130,34 +128,6 @@ def create_transform_text(
     )
 
 
-# on arm server caddy listens to ports 443 and 80 and forward request to localhost
-# via port 8000, so geting address like this should be dine
-def visitor_address(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-
-    return forwarded.split(",")[-1].strip() or "local"
-
-
-def check_rate_limit(request: Request):
-    visitor = visitor_address(request)
-
-    current_time = time.monotonic()
-
-    with RATE_LOCK:
-        history = RECENT_REQUESTS[visitor]
-        while history and current_time - history[0] > 60:
-            history.popleft()
-
-        if len(history) >= REQUESTS_LIMIT:
-            raise HTTPException(429, "Too many lookups. Try again in a minute.")
-
-        history.append(current_time)
-
-        if len(RECENT_REQUESTS) > 5000:
-            for key in [k for k, v in RECENT_REQUESTS.items() if not v]:
-                del RECENT_REQUESTS[key]
-
-
 def to_base64(figure) -> str:
     buffer = io.BytesIO()
     figure.savefig(buffer, format="png", dpi=100)
@@ -187,7 +157,10 @@ def cached_lookup(
                 )
 
                 afni_text, output = run_pipeline(
-                    cohort, [coordinate[0], coordinate[1], coordinate[2]], None
+                    cohort,
+                    [coordinate[0], coordinate[1], coordinate[2]],
+                    None,
+                    query=run_afni,
                 )
                 atlases = []
 

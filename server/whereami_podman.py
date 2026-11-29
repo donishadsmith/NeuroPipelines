@@ -1,32 +1,15 @@
 """
 For documentation: a copy of the Python file running fastapi that is hosted on a continuously running instance
-on Oracle Cloud. It's the free tier so the instance only has 1 GB ram and 1 OCPU (VM.Standard.E2.1.Micro) uses x64 architecture
-
-https://www.freedesktop.org/software/systemd/man/latest/loginctl.html
-https://man7.org/linux/man-pages/man2/fallocate.2.html
-https://man7.org/linux/man-pages/man8/swapon.8.html
-
-Uses systemd to create and manage a process that runs uvicorn in the background so it can listen to incoming
-requests continuously on the cloud vm:
-https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html?__goaway_challenge=meta-refresh&__goaway_id=8887fcae4814db9e37888fc15975b6b4&__goaway_referer=https%3A%2F%2Fwww.google.com%2F
-
-https://github.com/fastapi/fastapi/discussions/14783
-
-File also used by another free tier ARM instance (VM.Standard.A1.Flex) that serves the web page whereami-lookup.duckdns.org
-that instance accepts coordinates and cohort does all the
+on Oracle Cloud. It's the ARM instance (VM.Standard.A1.Flex) with 2 ocpu and 12 gb ram
 """
 
-import subprocess, threading, time
-from collections import defaultdict, deque
+import subprocess, threading
 from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-LIMIT = 30
-WINDOW = 60
-HISTORY = defaultdict(deque)
-HISTORY_LOCK = threading.Lock()
+from _server_utils import check_rate_limit
 
 RUNNING = threading.Lock()
 PROGRESS = threading.BoundedSemaphore(5)
@@ -51,11 +34,8 @@ def run_afni(x: int, y: int, z: int) -> str:
             output = subprocess.run(
                 [
                     "podman",
-                    "run",
-                    "--rm",
-                    "--timeout",
-                    "30",
-                    "localhost/afni",
+                    "exec",
+                    "afni",
                     "whereami",
                     str(x),
                     str(y),
@@ -82,24 +62,8 @@ def run_afni(x: int, y: int, z: int) -> str:
 
     return output.stdout
 
-
-def check_rate_limit(address: str) -> None:
-    current_time = time.monotonic()
-
-    with HISTORY_LOCK:
-        times = HISTORY[address]
-
-        while times and current_time - times[0] > WINDOW:
-            times.popleft()
-
-        if len(times) >= LIMIT:
-            raise HTTPException(429, "Too many requests. Try again in a minute.")
-
-        times.append(current_time)
-
-
-@app.post("/")
+@app.post("/afni")
 def whereami(coordinate: Coordinate, request: Request) -> dict[str, str]:
-    check_rate_limit(request.client.host)
+    check_rate_limit(request)
 
     return {"output": run_afni(coordinate.x, coordinate.y, coordinate.z)}

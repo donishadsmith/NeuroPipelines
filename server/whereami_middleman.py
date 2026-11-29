@@ -4,18 +4,25 @@ from pathlib import Path
 
 from bidsaid.parsers import _is_float
 
+BASE_DIR = Path(__file__).parent
+TEMPLATES_DIR = (
+    BASE_DIR / "templates"
+    if (BASE_DIR / "templates").exists()
+    else BASE_DIR.parent / "templates"
+)
+
 COHORT_MAP = {
     "kids": {
-        "template_mask_path": Path(__file__).parent
-        / "templates/kids/tpl-MNIPediatricAsym_cohort-1_res-2_desc-brain_mask.nii.gz",
-        "template_img_path": Path(__file__).parent
-        / "templates/kids/tpl-MNIPediatricAsym_cohort-1_res-1_desc-brain_T1w.nii.gz",
+        "template_mask_path": TEMPLATES_DIR
+        / "kids/tpl-MNIPediatricAsym_cohort-1_res-2_desc-brain_mask.nii.gz",
+        "template_img_path": TEMPLATES_DIR
+        / "kids/tpl-MNIPediatricAsym_cohort-1_res-1_desc-brain_T1w.nii.gz",
     },
     "adults": {
-        "template_mask_path": Path(__file__).parent
-        / "templates/adults/tpl-MNI152NLin2009cAsym_res-02_desc-brain_mask.nii.gz",
-        "template_img_path": Path(__file__).parent
-        / "templates/adults/tpl-MNI152NLin2009cAsym_res-01_desc-brain_T1w.nii.gz",
+        "template_mask_path": TEMPLATES_DIR
+        / "adults/tpl-MNI152NLin2009cAsym_res-02_desc-brain_mask.nii.gz",
+        "template_img_path": TEMPLATES_DIR
+        / "adults/tpl-MNI152NLin2009cAsym_res-01_desc-brain_T1w.nii.gz",
     },
 }
 TARGETS_DICT = {
@@ -28,9 +35,6 @@ TARGETS_DICT = {
         "target": "Atlas Brodmann_Pijn_AFNI: Brodmann atlas for MNI 2009c - Pijnenburg AFNI version",
     },
 }
-SERVER_URL_PATH = Path(__file__).parent / "client" / "server_url.txt"
-CERT_PATH = Path(__file__).parent / "client" / "cert.pem"
-
 
 def _check_coordinate(coordinate):
     if not all([_is_float(x) for x in coordinate]):
@@ -45,22 +49,12 @@ def get_template_imgs(cohort):
     )
 
 
-def get_server():
-    with open(SERVER_URL_PATH) as f:
-        return f.read().strip()
-
-
-# Could use diskcache for long term storage but if the parcellations ever change
-# then that cache would need to be manually cleared vs just restarting streamlit
-# CLI path will still repeatedly send requests to server but Streamlit path
-# is most likely to be used
 @lru_cache(maxsize=1024)
 def query_afni(x, y, z):
     request_data = {"x": x, "y": y, "z": z}
 
-    # Verification is overkill but good practice
     response = requests.post(
-        f"{get_server()}/", json=request_data, verify=CERT_PATH, timeout=30
+        "https://whereami-brain-lookup.duckdns.org/afni", json=request_data, timeout=30
     )
     response.raise_for_status()
 
@@ -94,7 +88,7 @@ def identify_target(output_text):
     return new_dict
 
 
-def run_pipeline(cohort, mni_coordinate, plot_dst_dir):
+def run_pipeline(cohort, mni_coordinate, plot_dst_dir, query = None):
     import nibabel as nib, matplotlib.pyplot as plt
     from nilearn.plotting import plot_roi
     from matplotlib.colors import ListedColormap
@@ -104,8 +98,7 @@ def run_pipeline(cohort, mni_coordinate, plot_dst_dir):
 
     _check_coordinate(mni_coordinate)
 
-    # public ip is reserved but just in case it changes, add in signature
-    response = query_afni(mni_coordinate[0], mni_coordinate[1], mni_coordinate[2])
+    response = query_afni(mni_coordinate[0], mni_coordinate[1], mni_coordinate[2]) if query is None else query(mni_coordinate[0], mni_coordinate[1], mni_coordinate[2])
     output_text = [x.strip() for x in response.split("\n") if len(x) > 0]
     target_dict = identify_target(output_text)
 

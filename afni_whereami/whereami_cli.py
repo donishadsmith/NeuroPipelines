@@ -1,6 +1,11 @@
-import argparse
+import argparse, sys
 
-from whereami import run_pipeline
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent / "server"))
+
+from whereami_middleman import run_pipeline
 
 
 def _get_cmd_args():
