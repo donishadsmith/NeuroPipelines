@@ -88,7 +88,7 @@ if st.session_state.get("html"):
 
     current_x, current_y, current_z = st.session_state.current_coordinate
     st.markdown(
-        f"## 3D visualization of MNI Coordinate ({current_x}, {current_y}, {current_z})",
+        f"## 3D location of MNI Coordinate ({current_x}, {current_y}, {current_z})",
         text_alignment="center",
     )
 
