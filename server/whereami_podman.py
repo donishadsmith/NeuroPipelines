@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from _server_utils import check_rate_limit
 
-RUNNING = threading.Lock()
+RUNNING = threading.BoundedSemaphore(2)
 PROGRESS = threading.BoundedSemaphore(5)
 app = FastAPI()
 
