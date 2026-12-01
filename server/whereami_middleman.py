@@ -66,24 +66,38 @@ def identify_target(output_text):
     new_dict = {}
     for atlas, content in TARGETS_DICT.items():
         sphere_radius = None
+        sphere_radius_text = None
         is_focus_point = False
+        label = None
+        label_text = None
         target_str = content["target"]
 
         if target_str in output_text:
             distance_info_index = output_text.index(target_str) + 1
             distance_info = output_text[distance_info_index]
+            label = distance_info.split(":", 1)[1].strip()
 
-            if "Focus point" not in distance_info:
+            if "Focus point" in distance_info:
+                is_focus_point = True
+                sphere_radius = 1.0
+                label_text = "label"
+                sphere_radius_text = "at the focus point"
+            else:
                 sphere_radius = float(
                     re.search(r"\d+(\.\d+)?", distance_info.split(":")[0]).group()
                 )
-            else:
-                sphere_radius = 1.0
-                is_focus_point = True
+                label_text = "closest label"
+                sphere_radius_text = f"within {sphere_radius:g}mm"
 
         new_dict[atlas] = dict(content)
         new_dict[atlas].update(
-            {"sphere_radius": sphere_radius, "is_focus_point": is_focus_point}
+            {
+                "sphere_radius": sphere_radius,
+                "sphere_radius_text": sphere_radius_text,
+                "is_focus_point": is_focus_point,
+                "label": label,
+                "label_text": label_text,
+            }
         )
 
     return new_dict
@@ -119,16 +133,8 @@ def run_pipeline(cohort, mni_coordinate, plot_dst_dir, query=None):
         output.update({atlas: content})
         sphere_filename = None
         figure = None
-        is_focus_point = content["is_focus_point"]
 
         if sphere_radius:
-            if is_focus_point:
-                sphere_radius_text = "at the focus point"
-            else:
-                sphere_radius_text = (
-                    f"within {sphere_radius:g}mm" if sphere_radius else None
-                )
-
             sphere_mask = create_sphere_mask(
                 mni_coordinate, sphere_radius, nib.load(template_mask_path)
             )
@@ -149,7 +155,7 @@ def run_pipeline(cohort, mni_coordinate, plot_dst_dir, query=None):
 
             figure.suptitle(
                 f"MNI coordinate ({mni_coordinate[0]:g}, {mni_coordinate[1]:g}, {mni_coordinate[2]:g}): "
-                f"nearest label {sphere_radius_text}\n{content['name']}",
+                f"{content['label_text']} {content['label']} ({content['sphere_radius_text']})\n{content['name']}",
                 fontsize=18,
             )
 
