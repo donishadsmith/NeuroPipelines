@@ -32,4 +32,4 @@ jobs:
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v3
         with:
-          files: NeuroPipelines-windows.zip
+          files: .\dist\NeuroPipelines\NeuroPipelines.exe
