@@ -84,13 +84,30 @@ streamlit run app.py
 ![image](assets/hub.png)
 ![image](assets/app1.png)
 
+#
+
 ### HPC (Conda)
 
 To use the first and second level fMRI pipelines, the HPC must be used a Conda environment must be created.
 ```bash
 conda create -n neuropiplines python=3.10
-conda activate neuropiplines
-# or use:
-# source activate neuropiplines
+conda activate neuropiplines 2> /dev/null || source activate neuropiplines
 pip install -r requirements.txt
 ```
+
+#### Apptainer (Singularity)
+For the first- and second-level fMRI pipelines, AFNI is required at both levels, and FSL (with PALM) is required at the second level when running the nonparametric path. Both run through Apptainer/Singularity, which is available in most HPC environments.
+
+Inside the images, AFNI is installed in `/opt/afni`, PALM in `/opt/palm`, and FSL in `/usr/local/fsl`.
+
+To pull the pre-built images from Docker Hub:
+
+```bash
+apptainer pull afni.sif docker://donishadsmith/afni-with-r:<afni-version>-amd64
+
+apptainer pull fsl.sif docker://donishadsmith/<fsl-repo>:<fsl-version>-amd64
+```
+
+Available tags are listed in each repo's Docker Hub page:
+- [AFNI repo](https://hub.docker.com/repository/docker/donishadsmith/afni-with-r/general)
+-

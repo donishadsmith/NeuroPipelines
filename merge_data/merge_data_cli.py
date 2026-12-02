@@ -92,7 +92,7 @@ def _get_cmd_args() -> argparse.ArgumentParser:
         "--add_subject_prefix",
         dest="add_subject_prefix",
         required=False,
-        default=True,
+        default=False,
         help="Add the 'sub-' prefix to subject IDs in the saved primary file",
     )
 

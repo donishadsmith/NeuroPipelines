@@ -171,7 +171,7 @@ if st.session_state.get("primary_file") or st.session_state.get("secondary_file"
 
 add_subject_prefix = st.checkbox(
     "Add Subject Prefix",
-    value=True,
+    value=False,
     help="Add the 'sub-' prefix to subject IDs in the saved primary file",
 )
 

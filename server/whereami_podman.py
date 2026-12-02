@@ -17,13 +17,13 @@ app = FastAPI()
 
 
 class Coordinate(BaseModel):
-    x: int = Field(ge=-96, le=96)
-    y: int = Field(ge=-132, le=96)
-    z: int = Field(ge=-78, le=114)
+    x: float = Field(ge=-96.0, le=96.0)
+    y: float = Field(ge=-132.0, le=96.0)
+    z: float = Field(ge=-78.0, le=114.0)
 
 
 @lru_cache(maxsize=1024)
-def run_afni(x: int, y: int, z: int) -> str:
+def run_afni(x: float, y: float, z: float) -> str:
     if not PROGRESS.acquire(blocking=False):
         raise HTTPException(503, "Server is busy, try again soon.")
 

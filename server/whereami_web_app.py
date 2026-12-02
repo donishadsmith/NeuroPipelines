@@ -24,13 +24,13 @@ PROGRESS = threading.BoundedSemaphore(5)
 app = FastAPI(title="WhereAmI Web Lookup")
 
 
-MNI_BOUNDS = {"x": (-96, 96), "y": (-132, 96), "z": (-78, 114)}
+MNI_BOUNDS = {"x": (-96.0, 96.0), "y": (-132.0, 96.0), "z": (-78.0, 114.0)}
 
 
 class LookupParameters(BaseModel):
-    x: int = Field(ge=MNI_BOUNDS["x"][0], le=MNI_BOUNDS["x"][1])
-    y: int = Field(ge=MNI_BOUNDS["y"][0], le=MNI_BOUNDS["y"][1])
-    z: int = Field(ge=MNI_BOUNDS["z"][0], le=MNI_BOUNDS["z"][1])
+    x: float = Field(ge=MNI_BOUNDS["x"][0], le=MNI_BOUNDS["x"][1])
+    y: float = Field(ge=MNI_BOUNDS["y"][0], le=MNI_BOUNDS["y"][1])
+    z: float = Field(ge=MNI_BOUNDS["z"][0], le=MNI_BOUNDS["z"][1])
     cohort: Literal["adults", "kids"] = "adults"
     coordinate_space: Literal["MNI", "Talairach"] = "MNI"
     transform_method: Literal["Lancaster", "Brett"] = "Lancaster"
@@ -42,7 +42,7 @@ def _check_mni_bounds(coordinate):
         if not low <= value <= high:
             raise HTTPException(
                 422,
-                f"Transformed MNI coordinate ({', '.join(map(str, coordinate))}) "
+                f"Transformed MNI coordinate ({', '.join(f'{item:g}' for item in coordinate)}) "
                 "is outside the supported range.",
             )
 
@@ -88,7 +88,7 @@ def brett_transform(coord):
     else:
         coord = np.dot(np.linalg.inv(upz), coord)
 
-    return np.round(coord[:3]).astype(int).tolist()
+    return (np.round(coord[:3], 1) + 0.0).tolist()
 
 
 # Affine taken from nimare
@@ -105,7 +105,7 @@ def lancaster_transform(coord):
 
     coord = np.dot(np.array(coord + [1]), np.linalg.inv(icbm_other_affine.T))[:3]
 
-    return np.round(coord[:3]).astype(int).tolist()
+    return (np.round(coord[:3], 1) + 0.0).tolist()
 
 
 TRANSFORM_DICT = {"Brett": brett_transform, "Lancaster": lancaster_transform}
@@ -117,8 +117,8 @@ def create_transform_text(
     if original_coordinate_space == "MNI":
         return "Placeholder"
 
-    original_text = ", ".join(map(str, original_coordinate))
-    transformed_text = ", ".join(map(str, coordinate))
+    original_text = ", ".join(f"{value:g}" for value in original_coordinate)
+    transformed_text = ", ".join(f"{value:g}" for value in coordinate)
 
     return (
         f"Transformed the original Talairach coordinates ({original_text}) to MNI space "
@@ -137,8 +137,13 @@ def to_base64(figure) -> str:
 
 @lru_cache(maxsize=256)
 def cached_lookup(
-    cohort: str, x: int, y: int, z: int, coordinate_space: str, transform_method: str
-) -> tuple[dict, list[int]]:
+    cohort: str,
+    x: float,
+    y: float,
+    z: float,
+    coordinate_space: str,
+    transform_method: str,
+) -> tuple[dict, list[float]]:
     if not PROGRESS.acquire(blocking=False):
         raise HTTPException(503, "Server is busy, try again soon.")
 
@@ -185,7 +190,7 @@ def cached_lookup(
 
 
 # the string is about 2.76 mb so i think i probably should have caddy compress this to be safe
-def get_iframe(coordinate: list[int]) -> str:
+def get_iframe(coordinate: list[float]) -> str:
     view = plotting.view_markers(
         [coordinate],
         marker_size=10,
