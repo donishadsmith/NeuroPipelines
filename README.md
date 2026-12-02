@@ -23,13 +23,12 @@ Look up brain regions for a coordinate in the browser: https://whereami-brain-lo
 ## No Installation (Windows Only)
 This option doesn't require an explicit download of Python 3.10+ or any prior installation since the Python interpreter and other packages are bundled in the executable, so just:
 
-- [Download NeuroPipelines Executable Build](https://github.com/donishadsmith/NeuroPipelines/releases/latest/download/NeuroPipelines-windows.zip)
-- Extract contents from the Zip and double click on "NeuroPipelines.exe"
+- [Download NeuroPipelines Executable Build](https://github.com/donishadsmith/NeuroPipelines/releases/latest/download/NeuroPipelines.exe)
 - If Windows Defender complains about an unrecognized app then click "More Info" then click "Run anyway"
 
 *Notes*:
 - First launch of pages may be slow as the cache for imports isn't built until the first launch of a page; other apps may be slow at first runtime since the import tax is paid at runtime.
-- First launch will be even slower if your laptop has Microsoft Defender Antimalware Service activated, which it will if it's issued by an institution.
+- Startup and first launch may be even slower if your laptop has Microsoft Defender Antimalware Service activated, which it will if it's issued by an institution.
 
 ## Installation
 
@@ -82,12 +81,9 @@ streamlit run app.py
 ```
 
 ![image](assets/hub.png)
-![image](assets/app1.png)
-
-#
+![image](assets/app1.png) 
 
 ### HPC (Conda)
-
 To use the first and second level fMRI pipelines, the HPC must be used a Conda environment must be created.
 ```bash
 conda create -n neuropiplines python=3.10
@@ -110,4 +106,4 @@ apptainer pull fsl.sif docker://donishadsmith/<fsl-repo>:<fsl-version>-amd64
 
 Available tags are listed in each repo's Docker Hub page:
 - [AFNI repo](https://hub.docker.com/repository/docker/donishadsmith/afni-with-r/general)
--
+- [FSL PALM repo](https://hub.docker.com/repository/docker/donishadsmith/fsl-palm/general)

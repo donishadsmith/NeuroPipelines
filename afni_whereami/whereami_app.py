@@ -106,9 +106,8 @@ if st.session_state.get("html"):
 if st.session_state.get("afni_output_text"):
     st.markdown("## AFNI whereami output", text_alignment="center")
 
-    col1, col2, col3 = st.columns([1, 2, 1])
-    with col2:
-        st.text(st.session_state.get("afni_output_text"), text_alignment="center")
+    with st.container(horizontal_alignment="center"):
+        st.text(st.session_state.afni_output_text.strip(), width="content", text_alignment="center")
 
     st.divider()
 

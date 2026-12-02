@@ -25,9 +25,6 @@ jobs:
       - name: Build
         run: pyinstaller neuropipelines.spec --noconfirm
 
-      - name: Zip
-        run: 7z a -tzip NeuroPipelines-windows.zip .\dist\NeuroPipelines
-
       - name: Attach zip to GitHub Release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v3
