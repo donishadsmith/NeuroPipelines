@@ -88,7 +88,7 @@ def brett_transform(coord):
     else:
         coord = np.dot(np.linalg.inv(upz), coord)
 
-    return (np.round(coord[:3], 1) + 0.0).tolist()
+    return (np.round(coord[:3]) + 0.0).tolist()
 
 
 # Affine taken from nimare
@@ -105,7 +105,7 @@ def lancaster_transform(coord):
 
     coord = np.dot(np.array(coord + [1]), np.linalg.inv(icbm_other_affine.T))[:3]
 
-    return (np.round(coord[:3], 1) + 0.0).tolist()
+    return (np.round(coord[:3]) + 0.0).tolist()
 
 
 TRANSFORM_DICT = {"Brett": brett_transform, "Lancaster": lancaster_transform}
