@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "server"))
 
 import streamlit as st
 from _streamlit_utils import _select_content
-from whereami_middleman import run_pipeline
+from whereami_middleman import run_pipeline, to_mni_adult
 
 
 def clear_dir():
@@ -26,13 +26,8 @@ st.divider()
 
 st.markdown("**Required Arguments**")
 
-cohort = st.selectbox(
-    "Cohort",
-    ("Kids", "Adults"),
-    help="Determines the template space used for visualization purposes.",
-)
-
 col1, col2, col3 = st.columns(3)
+
 
 with col1:
     X = st.number_input("X", help="X coordinate in MNI space.", format="%d", value=0)
@@ -42,6 +37,26 @@ with col2:
 
 with col3:
     Z = st.number_input("Z", help="Z coordinate in MNI space.", format="%d", value=0)
+
+template_space = st.selectbox(
+    "Template Space",
+    options=[
+        "MNI pediatric (cohort-1, 4.5–18.5 y)",
+        "MNI adult (MNI152NLin2009cAsym)",
+        "Talairach",
+    ],
+    help="Coordinate space the coordinate is in.",
+)
+
+transform_method = (
+    st.selectbox(
+        "Transform Method",
+        options=["Lancaster", "Brett"],
+        help="Method used to transform a Talairach coordinate to MNI space.",
+    )
+    if template_space == "Talairach"
+    else "Lancaster"
+)
 
 st.divider()
 
@@ -61,9 +76,10 @@ st.button(
 )
 
 kwargs = {
-    "cohort": cohort.lower(),
     "mni_coordinate": [X, Y, Z],
     "plot_dst_dir": st.session_state.get("plot_dst_dir"),
+    "template_space": " ".join(template_space.split(" ")[:2]),
+    "transform_method": transform_method,
 }
 
 if st.button("Run Pipeline", type="primary"):
@@ -79,16 +95,19 @@ if st.button("Run Pipeline", type="primary"):
 
         plt.close("all")
 
-        view = plotting.view_markers([[X, Y, Z]], marker_size=10)
+        adult_coordinate = to_mni_adult(
+            kwargs["mni_coordinate"], kwargs["template_space"], transform_method
+        )
+        view = plotting.view_markers([adult_coordinate], marker_size=10)
         st.session_state.html = view.get_standalone()
-        st.session_state.current_coordinate = [X, Y, Z]
+        st.session_state.current_coordinate = adult_coordinate
 
 if st.session_state.get("html"):
     st.divider()
 
     current_x, current_y, current_z = st.session_state.current_coordinate
     st.markdown(
-        f"## 3D location of MNI Coordinate ({current_x}, {current_y}, {current_z})",
+        f"## 3D location of MNI Coordinate ({current_x:g}, {current_y:g}, {current_z:g})",
         text_alignment="center",
     )
 
@@ -97,7 +116,7 @@ if st.session_state.get("html"):
         st.iframe(st.session_state.get("html"))
 
     st.caption(
-        "**Note**: The 3D visualization uses an adult brain, regardless of the selected cohort.",
+        "**Note**: The 3D visualization uses an adult brain, regardless of the selected template space.",
         text_alignment="center",
     )
 
@@ -107,7 +126,11 @@ if st.session_state.get("afni_output_text"):
     st.markdown("## AFNI whereami output", text_alignment="center")
 
     with st.container(horizontal_alignment="center"):
-        st.text(st.session_state.afni_output_text.strip(), width="content", text_alignment="center")
+        st.text(
+            st.session_state.afni_output_text.strip(),
+            width="content",
+            text_alignment="center",
+        )
 
     st.divider()
 

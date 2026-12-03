@@ -277,24 +277,13 @@
         <div class="row intro_text" style="border: 2px solid #F2F0EF; padding: 16px; width: fit-content; border-radius: 6px;">
             <ul>
                 <li>Text output originates from <a href="https://afni.nimh.nih.gov/pub/dist/doc/program_help/whereami.html">AFNI's whereami</a> using the FS.afni.MNI2009c_asym and Brodmann_Pijn_AFNI atlases.</li>
-                <li>The "Cohort" field doesn't change the output, it is literally used to determine the T1w MNI template (adult vs pediatric) to draw the spheres on.</li>
-                <li>If the coordinate is in Talairach space then use the Lancaster method unless the paper is pre-2010 or specifically states that the Brett transform was used.</li>
+                <li>If the coordinate is in Talairach space use the Lancaster method unless the paper is pre-2010 or specifically states that the Brett transform was used.</li>
+                <li>"MNI pediatric" coordinates are first shifted to MNI adult space, using a shift map derived from an ANTs SyN registration between the two templates, since the atlases are defined in adult space </li>
                 <li>The {TLRC} line in the text output is AFNI's own conversion of the MNI coordinate, so it will not match a Talairach coordinate entered here.</li>
             </ul>
         </div>
 
         <form id="lookup_form">
-            <div class="row">
-                <div class="field">
-                    <label for="cohort">Cohort:</label>
-
-                    <select id="cohort" name="cohort">
-                        <option value="kids">Kids</option>
-                        <option value="adults">Adults</option>
-                    </select>
-                </div>
-            </div>
-
             <div class="row coordinates">
                 <div class="field">
                     <label for="x">X:</label>
@@ -317,10 +306,11 @@
 
             <div class="row space_field">
                 <div class="field">
-                    <label for="coordinate_space">Coordinate Space:</label>
+                    <label for="template_space">Coordinate Space:</label>
 
-                    <select id="coordinate_space" name="coordinate_space">
-                        <option value="MNI">MNI</option>
+                    <select id="template_space" name="template_space">
+                        <option value="MNI pediatric">MNI pediatric (cohort-1, 4.5–18.5 y)</option>
+                        <option value="MNI adult">MNI adult (MNI152NLin2009cAsym)</option>
                         <option value="Talairach">Talairach</option>
                     </select>
                 </div>
@@ -351,7 +341,7 @@
         </div>
 
         <section id="transform_section" class="result">
-            <h2>Talairach coordinate to MNI coordinate</h2>
+            <h2 id="transform_title"></h2>
 
             <p id="transform_text"></p>
         </section>

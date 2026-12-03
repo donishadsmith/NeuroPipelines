@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 from bidsaid.logging import setup_logger
+from bidsaid.transforms import transform_coordinates
 
 from _utils import (
     get_contrast_entity_key,
@@ -129,6 +130,7 @@ def identify_mni_regions(afni_img_path, coord_filename, atlas):
 
 
 def add_region_information_to_data(
+    cohort,
     cluster_table_filename,
     scratch_dir,
     afni_img_path,
@@ -142,7 +144,19 @@ def add_region_information_to_data(
     coord_filename.parent.mkdir(parents=True, exist_ok=True)
 
     cluster_table = pd.read_csv(cluster_table_filename, sep=None, engine="python")
-    cluster_table[["X", "Y", "Z"]].astype(str).to_csv(
+
+    temporary_cluster_table = (
+        cluster_table.copy(deep=True) if cohort == "kids" else cluster_table
+    )
+
+    if cohort == "kids":
+        temporary_cluster_table.loc[:, ["X", "Y", "Z"]] = transform_coordinates(
+            temporary_cluster_table[["X", "Y", "Z"]].to_numpy(),
+            source="MNIPediatricAsym:cohort-1",
+            target="MNI152NLin2009cAsym",
+        )
+
+    temporary_cluster_table[["X", "Y", "Z"]].astype(str).to_csv(
         coord_filename,
         sep=" ",
         header=False,
@@ -210,6 +224,7 @@ def main(
 
         cluster_table_filename = cluster_table_filename[0]
         add_region_information_to_data(
+            cohort,
             cluster_table_filename,
             scratch_dir,
             afni_img_path,

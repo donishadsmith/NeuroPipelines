@@ -81,7 +81,7 @@ streamlit run app.py
 ```
 
 ![image](assets/hub.png)
-![image](assets/app1.png) 
+![image](assets/app1.png)
 
 ### HPC (Conda)
 To use the first and second level fMRI pipelines, the HPC must be used a Conda environment must be created.

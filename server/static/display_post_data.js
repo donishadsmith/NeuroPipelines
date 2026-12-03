@@ -5,11 +5,12 @@ const SPINNER = /** @type {HTMLElement} */ (document.getElementById("spinner"));
 const STATUS_TEXT = /** @type {HTMLElement} */ (document.getElementById("status"));
 const TEXT_OUTPUT = /** @type {HTMLElement} */ (document.getElementById("text_output"));
 const FIGURES = /** @type {HTMLElement} */ (document.getElementById("figures"));
+const TRANSFORM_TITLE = /** @type {HTMLElement} */ (document.getElementById("transform_title"));
 const TRANSFORM_TEXT = /** @type {HTMLElement} */ (document.getElementById("transform_text"));
 const ERROR = /** @type {HTMLElement} */ (document.getElementById("error"));
 const ERROR_MESSAGE = /** @type {HTMLElement} */ (document.getElementById("error_message"));
 const VIEWER = /** @type {HTMLElement} */ (document.getElementById("viewer"));
-const COORDINATE_SPACE = /** @type {HTMLSelectElement} */ (document.getElementById("coordinate_space"));
+const TEMPLATE_SPACE = /** @type {HTMLSelectElement} */ (document.getElementById("template_space"));
 const TRANSFORM_METHOD = /** @type {HTMLSelectElement} */ (document.getElementById("transform_method"));
 const TRANSFORM_FIELD = /** @type {HTMLCollectionOf<HTMLElement>} */ (document.getElementsByClassName("transform_method_field"));
 
@@ -18,24 +19,22 @@ let SUBMISSION_IN_PROGRESS = false;
 
 class PostRequest {
     /**
-     * @param {string} cohort
      * @param {number} x
      * @param {number} y
      * @param {number} z
-     * @param {string} coordinate_space
+     * @param {string} template_space
      * @param {string} transform_method
      */
-    constructor(cohort, x, y, z, coordinate_space, transform_method) {
-        this.cohort = cohort;
+    constructor(x, y, z, template_space, transform_method) {
         this.x = x;
         this.y = y;
         this.z = z;
-        this.coordinate_space = coordinate_space;
+        this.template_space = template_space;
         this.transform_method = transform_method;
     }
 
     display() {
-        console.log(`Cohort: ${this.cohort}; X: ${this.x}; Y: ${this.y} Z: ${this.z}; Coordinate Space: ${this.coordinate_space}; Transform Method: ${this.transform_method}`);
+        console.log(`X: ${this.x}; Y: ${this.y} Z: ${this.z}; Coordinate Space: ${this.template_space}; Transform Method: ${this.transform_method}`);
     }
 
     /**
@@ -43,11 +42,10 @@ class PostRequest {
      */
     to_hashmap() {
         return {
-            cohort: this.cohort,
             x: this.x,
             y: this.y,
             z: this.z,
-            coordinate_space: this.coordinate_space,
+            template_space: this.template_space,
             transform_method: this.transform_method
         }
     }
@@ -97,6 +95,7 @@ function reset_status() {
 }
 
 function reset_output() {
+    TRANSFORM_TITLE.textContent = "";
     TRANSFORM_TEXT.textContent = "";
     TEXT_OUTPUT.textContent = "";
     FIGURES.replaceChildren();
@@ -104,14 +103,15 @@ function reset_output() {
 }
 
 function update_transform_field() {
-    TRANSFORM_FIELD[0].style.visibility = COORDINATE_SPACE.value === "Talairach" ? "visible": "hidden";
+    TRANSFORM_FIELD[0].style.visibility = TEMPLATE_SPACE.value === "Talairach" ? "visible": "hidden";
 }
 
 /**
+ * @param {PostRequest} post_request
  * @param {Response | null} response
  * @param {string | null} error_message
  */
-async function render_content(response, error_message) {
+async function render_content(post_request, response, error_message) {
     try {
         reset_output();
 
@@ -123,6 +123,13 @@ async function render_content(response, error_message) {
         }
 
         let body = (await response.json());
+
+        if (post_request.template_space === "MNI pediatric") {
+            TRANSFORM_TITLE.textContent = "MNI pediatric coordinate to MNI adult coordinate";
+        } else if (post_request.template_space === "Talairach") {
+            TRANSFORM_TITLE.textContent = "Talairach coordinate to MNI adult coordinate";
+        }
+
         TRANSFORM_TEXT.textContent = body.coordinate_transform_text !== "Placeholder" ? body.coordinate_transform_text : "";
         TEXT_OUTPUT.textContent = body.afni_text;
 
@@ -132,7 +139,7 @@ async function render_content(response, error_message) {
 
                 ${body.iframe}
 
-                <p>Note: The 3D visualization uses an adult brain, regardless of the selected cohort.</p>
+                <p>Note: The 3D visualization uses an adult brain, regardless of the selected coordinate space.</p>
             `
         )
 
@@ -185,11 +192,10 @@ async function handle_submission(press) {
     SUBMISSION_IN_PROGRESS = true;
 
     const post_request = new PostRequest(
-        /** @type {HTMLSelectElement} */ (document.getElementById("cohort")).value,
         /** @type {HTMLInputElement} */ (document.getElementById("x")).valueAsNumber,
         /** @type {HTMLInputElement} */ (document.getElementById("y")).valueAsNumber,
         /** @type {HTMLInputElement} */ (document.getElementById("z")).valueAsNumber,
-        /** @type {HTMLSelectElement} */ (COORDINATE_SPACE).value,
+        /** @type {HTMLSelectElement} */ (TEMPLATE_SPACE).value,
         /** @type {HTMLSelectElement} */ (TRANSFORM_METHOD).value,
     );
 
@@ -197,13 +203,13 @@ async function handle_submission(press) {
 
     const { response, error_message } = await handle_request(post_request);
 
-    render_content(response, error_message);
+    render_content(post_request, response, error_message);
 }
 
 (() => {
     update_transform_field();
 
-    COORDINATE_SPACE.addEventListener("change", update_transform_field);
+    TEMPLATE_SPACE.addEventListener("change", update_transform_field);
 
     FORM.addEventListener("submit", handle_submission);
 })();

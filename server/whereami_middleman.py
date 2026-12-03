@@ -1,8 +1,11 @@
 import requests, re
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
+import numpy as np
 from bidsaid.parsers import _is_float
+from bidsaid.transforms import transform_coordinates
 
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = (
@@ -48,6 +51,98 @@ def get_template_imgs(cohort):
         COHORT_MAP[cohort]["template_mask_path"],
         COHORT_MAP[cohort]["template_img_path"],
     )
+
+
+def to_cohort(
+    template_space: Literal["MNI pediatric", "MNI adult", "Talairach"],
+) -> Literal["kids", "adults"]:
+    match template_space:
+        case "MNI pediatric":
+            return "kids"
+        case _:
+            return "adults"
+
+
+# https://github.com/fieldtrip/fieldtrip/blob/master/private/tal2mni.m
+# Matthew Brent 2021 tal -> MNI
+# https://brainmap.org/training/TalairachVersusMNI.pdf
+def brett_transform(coord):
+    rotn = np.array(
+        [
+            [1.0000, 0.0000, 0.0000, 0.0000],
+            [0.0000, 0.9988, 0.0500, 0.0000],
+            [0.0000, -0.0500, 0.9988, 0.0000],
+            [0.0000, 0.0000, 0.0000, 1.0000],
+        ]
+    )
+
+    upz = np.array(
+        [
+            [0.9900, 0.0000, 0.0000, 0.0000],
+            [0.0000, 0.9700, 0.0000, 0.0000],
+            [0.0000, 0.0000, 0.9200, 0.0000],
+            [0.0000, 0.0000, 0.0000, 1.0000],
+        ]
+    )
+
+    downz = np.array(
+        [
+            [0.9900, 0.0000, 0.0000, 0.0000],
+            [0.0000, 0.9700, 0.0000, 0.0000],
+            [0.0000, 0.0000, 0.8400, 0.0000],
+            [0.0000, 0.0000, 0.0000, 1.0000],
+        ]
+    )
+
+    coord = np.array(coord + [1.0])
+    coord = np.dot(np.linalg.inv(rotn), coord)
+
+    # Matrix used depends on if its below or above
+    # the AC
+    if coord[2] < 0:
+        coord = np.dot(np.linalg.inv(downz), coord)
+    else:
+        coord = np.dot(np.linalg.inv(upz), coord)
+
+    return (np.round(coord[:3], 1) + 0.0).tolist()
+
+
+# Affine taken from nimare
+# https://pmc.ncbi.nlm.nih.gov/articles/PMC6871323/
+def lancaster_transform(coord):
+    icbm_other_affine = np.array(
+        [
+            [0.9357, 0.0029, -0.0072, -1.0423],
+            [-0.0065, 0.9396, -0.0726, -1.3940],
+            [0.0103, 0.0752, 0.8967, 3.6475],
+            [0.0000, 0.0000, 0.0000, 1.0000],
+        ]
+    )
+
+    coord = np.dot(np.array(coord + [1]), np.linalg.inv(icbm_other_affine.T))[:3]
+
+    return (np.round(coord[:3], 1) + 0.0).tolist()
+
+
+TRANSFORM_DICT = {"Brett": brett_transform, "Lancaster": lancaster_transform}
+
+
+def to_mni_adult(coordinate, template_space, transform_method="Lancaster"):
+    coordinate = list(map(float, coordinate))
+
+    match template_space:
+        case "Talairach":
+            return TRANSFORM_DICT[transform_method](coordinate)
+        case "MNI pediatric":
+            transformed_coordinate = transform_coordinates(
+                coordinate,
+                source="MNIPediatricAsym:cohort-1",
+                target="MNI152NLin2009cAsym",
+            )
+
+            return (np.round(transformed_coordinate, 1) + 0.0).tolist()
+        case _:
+            return coordinate
 
 
 @lru_cache(maxsize=1024)
@@ -103,7 +198,13 @@ def identify_target(output_text):
     return new_dict
 
 
-def run_pipeline(cohort, mni_coordinate, plot_dst_dir, query=None):
+def run_pipeline(
+    mni_coordinate,
+    plot_dst_dir,
+    template_space,
+    transform_method="Lancaster",
+    query=None,
+):
     import nibabel as nib, matplotlib.pyplot as plt
     from nilearn.plotting import plot_roi
     from matplotlib.colors import ListedColormap
@@ -113,10 +214,12 @@ def run_pipeline(cohort, mni_coordinate, plot_dst_dir, query=None):
 
     _check_coordinate(mni_coordinate)
 
+    cohort = to_cohort(template_space)
+    lookup_coordinate = to_mni_adult(mni_coordinate, template_space, transform_method)
     response = (
-        query_afni(mni_coordinate[0], mni_coordinate[1], mni_coordinate[2])
+        query_afni(lookup_coordinate[0], lookup_coordinate[1], lookup_coordinate[2])
         if query is None
-        else query(mni_coordinate[0], mni_coordinate[1], mni_coordinate[2])
+        else query(lookup_coordinate[0], lookup_coordinate[1], lookup_coordinate[2])
     )
     output_text = [x.strip() for x in response.split("\n") if len(x) > 0]
     target_dict = identify_target(output_text)
@@ -125,7 +228,11 @@ def run_pipeline(cohort, mni_coordinate, plot_dst_dir, query=None):
     tpl = get_entity_value(template_mask_path, "tpl", return_entity_prefix=True)
     res = get_entity_value(template_mask_path, "res", return_entity_prefix=True)
 
-    mni_coordinate = list(map(float, mni_coordinate))
+    mni_coordinate = (
+        list(map(float, mni_coordinate))
+        if template_space == "MNI pediatric"
+        else lookup_coordinate
+    )
 
     output = {}
     for atlas, content in target_dict.items():

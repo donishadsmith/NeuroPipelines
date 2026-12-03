@@ -12,13 +12,7 @@ def _get_cmd_args():
     parser = argparse.ArgumentParser(
         description="Pipeline for looking up MNI coordinates with AFNI's whereami."
     )
-    parser.add_argument(
-        "--cohort",
-        dest="cohort",
-        required=True,
-        choices=["kids", "adults"],
-        help="The name of the cohort.",
-    )
+
     parser.add_argument(
         "--mni_coordinate",
         dest="mni_coordinate",
@@ -35,6 +29,21 @@ def _get_cmd_args():
             "The root of the output directory for the plot. "
             "Nothing is saved if no location is given."
         ),
+    )
+    parser.add_argument(
+        "--template_space",
+        dest="template_space",
+        required=True,
+        choices=["MNI pediatric", "MNI adult", "Talairach"],
+        help="Coordinate space the coordinate is in.",
+    )
+    parser.add_argument(
+        "--transform_method",
+        dest="transform_method",
+        required=False,
+        default="Lancaster",
+        choices=["Lancaster", "Brett"],
+        help="Method used to transform a Talairach coordinate to MNI space.",
     )
 
     return parser

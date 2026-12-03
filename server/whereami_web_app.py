@@ -3,14 +3,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-import numpy as np, matplotlib, matplotlib.pyplot as plt
+import matplotlib, matplotlib.pyplot as plt
 from bidsaid.logging import setup_logger
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from nilearn import plotting
 
-from whereami_middleman import run_pipeline
+from whereami_middleman import run_pipeline, to_mni_adult
 from _server_utils import check_rate_limit
 from whereami_podman import run_afni
 
@@ -31,8 +31,7 @@ class LookupParameters(BaseModel):
     x: float = Field(ge=MNI_BOUNDS["x"][0], le=MNI_BOUNDS["x"][1])
     y: float = Field(ge=MNI_BOUNDS["y"][0], le=MNI_BOUNDS["y"][1])
     z: float = Field(ge=MNI_BOUNDS["z"][0], le=MNI_BOUNDS["z"][1])
-    cohort: Literal["adults", "kids"] = "adults"
-    coordinate_space: Literal["MNI", "Talairach"] = "MNI"
+    template_space: Literal["MNI pediatric", "MNI adult", "Talairach"]
     transform_method: Literal["Lancaster", "Brett"] = "Lancaster"
 
 
@@ -47,85 +46,34 @@ def _check_mni_bounds(coordinate):
             )
 
 
-# https://github.com/fieldtrip/fieldtrip/blob/master/private/tal2mni.m
-# Matthew Brent 2021 tal -> MNI
-# https://brainmap.org/training/TalairachVersusMNI.pdf
-def brett_transform(coord):
-    rotn = np.array(
-        [
-            [1.0000, 0.0000, 0.0000, 0.0000],
-            [0.0000, 0.9988, 0.0500, 0.0000],
-            [0.0000, -0.0500, 0.9988, 0.0000],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    upz = np.array(
-        [
-            [0.9900, 0.0000, 0.0000, 0.0000],
-            [0.0000, 0.9700, 0.0000, 0.0000],
-            [0.0000, 0.0000, 0.9200, 0.0000],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    downz = np.array(
-        [
-            [0.9900, 0.0000, 0.0000, 0.0000],
-            [0.0000, 0.9700, 0.0000, 0.0000],
-            [0.0000, 0.0000, 0.8400, 0.0000],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    coord = np.array(coord + [1.0])
-    coord = np.dot(np.linalg.inv(rotn), coord)
-
-    # Matrix used depends on if its below or above
-    # the AC
-    if coord[2] < 0:
-        coord = np.dot(np.linalg.inv(downz), coord)
-    else:
-        coord = np.dot(np.linalg.inv(upz), coord)
-
-    return (np.round(coord[:3]) + 0.0).tolist()
-
-
-# Affine taken from nimare
-# https://pmc.ncbi.nlm.nih.gov/articles/PMC6871323/
-def lancaster_transform(coord):
-    icbm_other_affine = np.array(
-        [
-            [0.9357, 0.0029, -0.0072, -1.0423],
-            [-0.0065, 0.9396, -0.0726, -1.3940],
-            [0.0103, 0.0752, 0.8967, 3.6475],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    coord = np.dot(np.array(coord + [1]), np.linalg.inv(icbm_other_affine.T))[:3]
-
-    return (np.round(coord[:3]) + 0.0).tolist()
-
-
-TRANSFORM_DICT = {"Brett": brett_transform, "Lancaster": lancaster_transform}
-
-
 def create_transform_text(
-    original_coordinate_space, original_coordinate, coordinate, transform_method
+    original_template_space, original_coordinate, coordinate, transform_method
 ):
-    if original_coordinate_space == "MNI":
+    if original_template_space == "MNI adult":
         return "Placeholder"
 
     original_text = ", ".join(f"{value:g}" for value in original_coordinate)
     transformed_text = ", ".join(f"{value:g}" for value in coordinate)
 
-    return (
-        f"Transformed the original Talairach coordinates ({original_text}) to MNI space "
-        f"({transformed_text}) using the {transform_method} method.\n\n "
-        "IMPORTANT: Talairach to MNI transforms are approximate and can be off by several millimeters. "
-        "Coordinates near the cortical surface may land at the edge of the brain or outside it."
-    )
+    if original_template_space == "Talairach":
+        text = (
+            f"Transformed the original Talairach coordinates ({original_text}) to MNI space "
+            f"({transformed_text}) using the {transform_method} method.\n\n "
+            "IMPORTANT: Talairach to MNI transforms are approximate and can be off by several millimeters. "
+            "Coordinates near the cortical surface may land at the edge of the brain or outside it."
+        )
+    else:
+        text = (
+            f"Transformed the original MNI pediatric coordinates ({original_text}) to MNI adult space "
+            f"({transformed_text}) using a nonlinear registration (ANTs SyN) between the "
+            "MNIPediatricAsym cohort-1 (4.5-18.5 years) and MNI152NLin2009cAsym templates. "
+            "The adult-space coordinate is used for the AFNI lookup, while figures drawn on the "
+            "pediatric template use the original coordinate.\n\n "
+            "IMPORTANT: Region labels come from adult atlases, so they are approximate for pediatric anatomy. "
+            "Coordinates that fall outside the pediatric template brain are passed through unchanged."
+        )
+
+    return text
 
 
 def to_base64(figure) -> str:
@@ -137,11 +85,10 @@ def to_base64(figure) -> str:
 
 @lru_cache(maxsize=256)
 def cached_lookup(
-    cohort: str,
     x: float,
     y: float,
     z: float,
-    coordinate_space: str,
+    template_space: str,
     transform_method: str,
 ) -> tuple[dict, list[float]]:
     if not PROGRESS.acquire(blocking=False):
@@ -151,20 +98,22 @@ def cached_lookup(
         with PIPELINE_LOCK:
             try:
                 original_coordinate = [x, y, z]
-                if coordinate_space != "MNI":
-                    coordinate = TRANSFORM_DICT[transform_method](original_coordinate)
+                coordinate = to_mni_adult(
+                    original_coordinate, template_space, transform_method
+                )
+
+                if template_space == "Talairach":
                     _check_mni_bounds(coordinate)
-                else:
-                    coordinate = original_coordinate
 
                 coordinate_transform_text = create_transform_text(
-                    coordinate_space, original_coordinate, coordinate, transform_method
+                    template_space, original_coordinate, coordinate, transform_method
                 )
 
                 afni_text, output = run_pipeline(
-                    cohort,
-                    [coordinate[0], coordinate[1], coordinate[2]],
+                    original_coordinate,
                     None,
+                    template_space,
+                    transform_method,
                     query=run_afni,
                 )
                 atlases = []
@@ -206,11 +155,10 @@ def lookup(parameters: LookupParameters, request: Request):
 
     try:
         output, coordinate = cached_lookup(
-            parameters.cohort,
             parameters.x,
             parameters.y,
             parameters.z,
-            parameters.coordinate_space,
+            parameters.template_space,
             parameters.transform_method,
         )
 
@@ -233,7 +181,7 @@ def lookup(parameters: LookupParameters, request: Request):
         raise HTTPException(502, "The AFNI server did not answer. Try again shortly.")
     except Exception:
         LGR.exception(
-            f"Lookup failed for MNI coordinate ({parameters.x}, {parameters.y}, {parameters.z}) for {parameters.cohort} cohort"
+            f"Lookup failed for MNI coordinate ({parameters.x}, {parameters.y}, {parameters.z}) for {parameters.template_space} cohort"
         )
 
         raise HTTPException(500, "Lookup failed.")
