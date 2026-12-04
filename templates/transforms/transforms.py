@@ -1,5 +1,6 @@
 import subprocess
 from pathlib import Path
+from textwrap import dedent
 
 import nibabel as nib, numpy as np
 from bidsaid.logging import setup_logger
@@ -11,17 +12,10 @@ LGR = setup_logger()
 ROOT_DIR = Path(__file__).resolve().parent.parent
 TRANSFORMS_DIR = ROOT_DIR / "transforms"
 TRANSFORMS_DIR.mkdir(parents=True, exist_ok=True)
-PREFIX = "mni_pediatric_to_mni_adults_"
-CHECK_FILE = TRANSFORMS_DIR / f"{PREFIX}InverseWarped.nii.gz"
 
 ANTS_IMAGE = "antsx/ants:v2.6.5"
 ADULT_T1W = ROOT_DIR / "adults/tpl-MNI152NLin2009cAsym_res-01_desc-brain_T1w.nii.gz"
-KIDS_T1W = ROOT_DIR / "kids/tpl-MNIPediatricAsym_cohort-1_res-1_desc-brain_T1w.nii.gz"
-KIDS_MASK = ROOT_DIR / "kids/tpl-MNIPediatricAsym_cohort-1_res-2_desc-brain_mask.nii.gz"
-OUTPUT_NIFTI = (
-    ROOT_DIR
-    / "kids/tpl-MNIPediatricAsym_cohort-1_res-2_to-MNI152NLin2009cAsym_desc-shift.nii.gz"
-)
+COHORT_IDS = range(1, 7)
 
 
 def container_path(path):
@@ -32,7 +26,7 @@ def pull_ants_image():
     subprocess.run(["docker", "pull", ANTS_IMAGE], check=True)
 
 
-def run_syn():
+def run_syn(kids_t1w_path, prefix):
     subprocess.run(
         [
             "docker",
@@ -47,9 +41,9 @@ def run_syn():
             "-f",
             container_path(ADULT_T1W),
             "-m",
-            container_path(KIDS_T1W),
+            container_path(kids_t1w_path),
             "-o",
-            container_path(TRANSFORMS_DIR / PREFIX),
+            container_path(TRANSFORMS_DIR / prefix),
         ],
         check=True,
     )
@@ -61,7 +55,7 @@ def voxels_to_mm(img):
     return apply_affine(img.affine, voxels).reshape(*img.shape, 3)
 
 
-def convert_adult_to_pediatric_space():
+def convert_adult_to_pediatric_space(kids_mask_path, prefix):
     adult_img = nib.load(ADULT_T1W)
     adult_xyz = voxels_to_mm(adult_img)
 
@@ -75,8 +69,8 @@ def convert_adult_to_pediatric_space():
 
         nib.save(img, TRANSFORMS_DIR / f"adult_coord_{axis}.nii.gz")
 
-    affine = container_path(TRANSFORMS_DIR / f"{PREFIX}0GenericAffine.mat")
-    inverse_warp = container_path(TRANSFORMS_DIR / f"{PREFIX}1InverseWarp.nii.gz")
+    affine = container_path(TRANSFORMS_DIR / f"{prefix}0GenericAffine.mat")
+    inverse_warp = container_path(TRANSFORMS_DIR / f"{prefix}1InverseWarp.nii.gz")
 
     for axis in "xyz":
         subprocess.run(
@@ -93,7 +87,7 @@ def convert_adult_to_pediatric_space():
                 "-i",
                 container_path(TRANSFORMS_DIR / f"adult_coord_{axis}.nii.gz"),
                 "-r",
-                container_path(KIDS_MASK),
+                container_path(kids_mask_path),
                 "-t",
                 f"[{affine},1]",
                 "-t",
@@ -116,58 +110,82 @@ def unlink_files():
 
 
 def main():
-    if not CHECK_FILE.exists():
-        pull_ants_image()
+    for cohort_id in COHORT_IDS:
+        prefix = f"mni_pediatric_cohort-{cohort_id}_to_mni_adults_"
+        check_file = TRANSFORMS_DIR / f"{prefix}InverseWarped.nii.gz"
 
-        run_syn()
+        kids_t1w_path = (
+            ROOT_DIR
+            / f"kids/tpl-MNIPediatricAsym_cohort-{cohort_id}_res-1_desc-brain_T1w.nii.gz"
+        )
+        kids_mask_path = (
+            ROOT_DIR
+            / f"kids/tpl-MNIPediatricAsym_cohort-{cohort_id}_res-2_desc-brain_mask.nii.gz"
+        )
+        output_nifti = (
+            ROOT_DIR
+            / f"kids/tpl-MNIPediatricAsym_cohort-{cohort_id}_res-2_to-MNI152NLin2009cAsym_desc-shift.nii.gz"
+        )
 
-        if not CHECK_FILE.exists():
-            raise FileNotFoundError("Ants transform files were not created")
+        if not check_file.exists():
+            pull_ants_image()
 
-    convert_adult_to_pediatric_space()
+            run_syn(kids_t1w_path, prefix)
 
-    mni_adult_to_pediatric_xyz = np.stack(
-        [
-            nib.load(
-                TRANSFORMS_DIR / f"mni_adults_to_mni_pediatric_{axis}.nii.gz"
-            ).get_fdata()
-            for axis in "xyz"
-        ],
-        axis=-1,
-    )
+            if not check_file.exists():
+                raise FileNotFoundError("Ants transform files were not created")
 
-    kids_mask = nib.load(KIDS_MASK)
-    kids_brain = kids_mask.get_fdata() > 0.5
-    kids_xyz = voxels_to_mm(kids_mask)
+        convert_adult_to_pediatric_space(kids_mask_path, prefix)
 
-    # mni_adult_to_pediatric_xyz sits on the pediatric grid, and each voxel holds
-    # the real-world coordinate of the matching location in the adult template.
-    # Subtracting each pediatric voxel's own real-world coordinate gives the shift.
-    # To use it: convert an MNI pediatric coordinate to voxel space, read the shift
-    # at that voxel, and add it to the original coordinate. The result can be
-    # looked up in atlases defined on the adult MNI template.
-    kids_to_adult_shift = (mni_adult_to_pediatric_xyz - kids_xyz).astype(np.float32)
+        mni_adult_to_pediatric_xyz = np.stack(
+            [
+                nib.load(
+                    TRANSFORMS_DIR / f"mni_adults_to_mni_pediatric_{axis}.nii.gz"
+                ).get_fdata()
+                for axis in "xyz"
+            ],
+            axis=-1,
+        )
 
-    brain_mask = binary_dilation(kids_brain, iterations=2)
-    kids_to_adult_shift[~brain_mask] = 0
+        kids_mask = nib.load(kids_mask_path)
+        kids_brain = kids_mask.get_fdata() > 0.5
+        kids_xyz = voxels_to_mm(kids_mask)
 
-    shift_img = nib.Nifti1Image(kids_to_adult_shift, kids_mask.affine)
-    shift_img.set_data_dtype(np.int16)
-    nib.save(shift_img, OUTPUT_NIFTI)
+        # mni_adult_to_pediatric_xyz sits on the pediatric grid, and each voxel holds
+        # the real-world coordinate of the matching location in the adult template.
+        # Subtracting each pediatric voxel's own real-world coordinate gives the shift.
+        # To use it: convert an MNI pediatric coordinate to voxel space, read the shift
+        # at that voxel, and add it to the original coordinate. The result can be
+        # looked up in atlases defined on the adult MNI template.
+        kids_to_adult_shift = (mni_adult_to_pediatric_xyz - kids_xyz).astype(
+            np.float32
+        )
 
-    magnitude = np.linalg.norm(kids_to_adult_shift, axis=-1)[kids_brain]
-    origin_voxel = np.round(
-        apply_affine(np.linalg.inv(kids_mask.affine), [0, 0, 0])
-    ).astype(int)
+        brain_mask = binary_dilation(kids_brain, iterations=2)
+        kids_to_adult_shift[~brain_mask] = 0
 
-    # Sanity checks
-    LGR.info(f"Saved: {OUTPUT_NIFTI}")
-    LGR.info(f"File size (MB): {OUTPUT_NIFTI.stat().st_size / 1e6:.2f}")
-    LGR.info(f"Median shift in brain (mm): {np.median(magnitude):.2f}")
-    LGR.info(f"95th percentile shift in brain (mm): {np.percentile(magnitude, 95):.2f}")
-    LGR.info(f"Shift at (0, 0, 0): {np.round(kids_to_adult_shift[tuple(origin_voxel)], 2)}")
+        shift_img = nib.Nifti1Image(kids_to_adult_shift, kids_mask.affine)
+        shift_img.set_data_dtype(np.int16)
+        nib.save(shift_img, output_nifti)
 
-    unlink_files()
+        magnitude = np.linalg.norm(kids_to_adult_shift, axis=-1)[kids_brain]
+        origin_voxel = np.round(
+            apply_affine(np.linalg.inv(kids_mask.affine), [0, 0, 0])
+        ).astype(int)
+
+        # Sanity checks
+        report = f"""
+        Saved: {output_nifti}
+        File size (MB): {output_nifti.stat().st_size / 1e6:.2f}
+        Median shift in brain (mm): {np.median(magnitude):.2f}
+        95th percentile shift in brain (mm): {np.percentile(magnitude, 95):.2f}
+        Shift at (0, 0, 0): {np.round(kids_to_adult_shift[tuple(origin_voxel)], 2)}
+        """
+        LGR.info(report)
+
+        (TRANSFORMS_DIR / f"{prefix}report.txt").write_text(dedent(report))
+
+        unlink_files()
 
 
 if __name__ == "__main__":

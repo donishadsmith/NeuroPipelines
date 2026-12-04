@@ -124,7 +124,7 @@ async function render_content(post_request, response, error_message) {
 
         let body = (await response.json());
 
-        if (post_request.template_space === "MNI pediatric") {
+        if (post_request.template_space.startsWith("MNI pediatric")) {
             TRANSFORM_TITLE.textContent = "MNI pediatric coordinate to MNI adult coordinate";
         } else if (post_request.template_space === "Talairach") {
             TRANSFORM_TITLE.textContent = "Talairach coordinate to MNI adult coordinate";

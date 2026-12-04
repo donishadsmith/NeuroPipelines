@@ -1,11 +1,12 @@
 import argparse, sys
 
 from pathlib import Path
+from typing import get_args
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent.parent / "server"))
 
-from whereami_middleman import run_pipeline
+from whereami_middleman import TemplateSpace, run_pipeline
 
 
 def _get_cmd_args():
@@ -34,7 +35,7 @@ def _get_cmd_args():
         "--template_space",
         dest="template_space",
         required=True,
-        choices=["MNI pediatric", "MNI adult", "Talairach"],
+        choices=list(get_args(TemplateSpace)),
         help="Coordinate space the coordinate is in.",
     )
     parser.add_argument(

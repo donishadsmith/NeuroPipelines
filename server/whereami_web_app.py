@@ -10,7 +10,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from nilearn import plotting
 
-from whereami_middleman import run_pipeline, to_mni_adult
+from whereami_middleman import (
+    PEDIATRIC_AGE_RANGES,
+    TemplateSpace,
+    run_pipeline,
+    to_cohort,
+    to_mni_adult,
+)
 from _server_utils import check_rate_limit
 from whereami_podman import run_afni
 
@@ -31,7 +37,7 @@ class LookupParameters(BaseModel):
     x: float = Field(ge=MNI_BOUNDS["x"][0], le=MNI_BOUNDS["x"][1])
     y: float = Field(ge=MNI_BOUNDS["y"][0], le=MNI_BOUNDS["y"][1])
     z: float = Field(ge=MNI_BOUNDS["z"][0], le=MNI_BOUNDS["z"][1])
-    template_space: Literal["MNI pediatric", "MNI adult", "Talairach"]
+    template_space: TemplateSpace
     transform_method: Literal["Lancaster", "Brett"] = "Lancaster"
 
 
@@ -63,10 +69,11 @@ def create_transform_text(
             "Coordinates near the cortical surface may land at the edge of the brain or outside it."
         )
     else:
+        cohort = to_cohort(original_template_space)
         text = (
             f"Transformed the original MNI pediatric coordinates ({original_text}) to MNI adult space "
             f"({transformed_text}) using a nonlinear registration (ANTs SyN) between the "
-            "MNIPediatricAsym cohort-1 (4.5-18.5 years) and MNI152NLin2009cAsym templates. "
+            f"MNIPediatricAsym {cohort} ({PEDIATRIC_AGE_RANGES[cohort]} years) and MNI152NLin2009cAsym templates. "
             "The adult-space coordinate is used for the AFNI lookup, while figures drawn on the "
             "pediatric template use the original coordinate.\n\n "
             "IMPORTANT: Region labels come from adult atlases, so they are approximate for pediatric anatomy. "

@@ -7,3 +7,4 @@ __pycache__/
 templates/transforms/venv/
 templates/transforms/*.nii.gz
 templates/transforms/*.mat
+templates/transforms/*.txt

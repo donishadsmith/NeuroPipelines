@@ -14,12 +14,35 @@ TEMPLATES_DIR = (
     else BASE_DIR.parent / "templates"
 )
 
+TemplateSpace = Literal[
+    "MNI pediatric cohort-1",
+    "MNI pediatric cohort-2",
+    "MNI pediatric cohort-3",
+    "MNI pediatric cohort-4",
+    "MNI pediatric cohort-5",
+    "MNI pediatric cohort-6",
+    "MNI adult",
+    "Talairach",
+]
+
+PEDIATRIC_AGE_RANGES = {
+    "cohort-1": "4.5-18.5",
+    "cohort-2": "4.5-8.5",
+    "cohort-3": "7-11",
+    "cohort-4": "7.5-13.5",
+    "cohort-5": "10-14",
+    "cohort-6": "13-18.5",
+}
+
 COHORT_MAP = {
-    "kids": {
-        "template_mask_path": TEMPLATES_DIR
-        / "kids/tpl-MNIPediatricAsym_cohort-1_res-2_desc-brain_mask.nii.gz",
-        "template_img_path": TEMPLATES_DIR
-        / "kids/tpl-MNIPediatricAsym_cohort-1_res-1_desc-brain_T1w.nii.gz",
+    **{
+        cohort: {
+            "template_mask_path": TEMPLATES_DIR
+            / f"kids/tpl-MNIPediatricAsym_{cohort}_res-2_desc-brain_mask.nii.gz",
+            "template_img_path": TEMPLATES_DIR
+            / f"kids/tpl-MNIPediatricAsym_{cohort}_res-1_desc-brain_T1w.nii.gz",
+        }
+        for cohort in PEDIATRIC_AGE_RANGES
     },
     "adults": {
         "template_mask_path": TEMPLATES_DIR
@@ -53,12 +76,10 @@ def get_template_imgs(cohort):
     )
 
 
-def to_cohort(
-    template_space: Literal["MNI pediatric", "MNI adult", "Talairach"],
-) -> Literal["kids", "adults"]:
+def to_cohort(template_space: TemplateSpace) -> str:
     match template_space:
-        case "MNI pediatric":
-            return "kids"
+        case _ if template_space.startswith("MNI pediatric"):
+            return template_space.split(" ")[-1]
         case _:
             return "adults"
 
@@ -133,10 +154,11 @@ def to_mni_adult(coordinate, template_space, transform_method="Lancaster"):
     match template_space:
         case "Talairach":
             return TRANSFORM_DICT[transform_method](coordinate)
-        case "MNI pediatric":
+        case _ if template_space.startswith("MNI pediatric"):
+            cohort = template_space.split(" ")[-1]
             transformed_coordinate = transform_coordinates(
                 coordinate,
-                source="MNIPediatricAsym:cohort-1",
+                source=f"MNIPediatricAsym:{cohort}",
                 target="MNI152NLin2009cAsym",
             )
 
@@ -230,7 +252,7 @@ def run_pipeline(
 
     mni_coordinate = (
         list(map(float, mni_coordinate))
-        if template_space == "MNI pediatric"
+        if template_space.startswith("MNI pediatric")
         else lookup_coordinate
     )
 

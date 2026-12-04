@@ -42,6 +42,11 @@ template_space = st.selectbox(
     "Template Space",
     options=[
         "MNI pediatric (cohort-1, 4.5–18.5 y)",
+        "MNI pediatric (cohort-2, 4.5–8.5 y)",
+        "MNI pediatric (cohort-3, 7–11 y)",
+        "MNI pediatric (cohort-4, 7.5–13.5 y)",
+        "MNI pediatric (cohort-5, 10–14 y)",
+        "MNI pediatric (cohort-6, 13–18.5 y)",
         "MNI adult (MNI152NLin2009cAsym)",
         "Talairach",
     ],
@@ -57,6 +62,12 @@ transform_method = (
     if template_space == "Talairach"
     else "Lancaster"
 )
+
+if template_space.startswith("MNI pediatric"):
+    cohort = template_space.split("(")[-1].split(",")[0]
+    template_space = f"MNI pediatric {cohort}"
+else:
+    template_space = " ".join(template_space.split(" ")[:2])
 
 st.divider()
 
@@ -78,7 +89,7 @@ st.button(
 kwargs = {
     "mni_coordinate": [X, Y, Z],
     "plot_dst_dir": st.session_state.get("plot_dst_dir"),
-    "template_space": " ".join(template_space.split(" ")[:2]),
+    "template_space": template_space,
     "transform_method": transform_method,
 }
 
