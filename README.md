@@ -91,6 +91,8 @@ conda activate neuropiplines 2> /dev/null || source activate neuropiplines
 pip install -r requirements.txt
 ```
 
+**Note**: Also ensure all shell files in the analysis folder that use the ``PYTHON`` points to the Python interpreter "path/to/environment/bin/python".
+
 #### Apptainer (Singularity)
 For the first- and second-level fMRI pipelines, AFNI is required at both levels, and FSL (with PALM) is required at the second level when running the nonparametric path. Both run through Apptainer/Singularity, which is available in most HPC environments.
 
