@@ -5,7 +5,7 @@ from typing import Literal
 
 import matplotlib, matplotlib.pyplot as plt
 from bidsaid.logging import setup_logger
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from nilearn import plotting
@@ -156,10 +156,8 @@ def get_iframe(coordinate: list[float]) -> str:
     return iframe.replace("<iframe ", '<iframe scrolling="no" ', 1)
 
 
-@app.post("/lookup")
-def lookup(parameters: LookupParameters, request: Request):
-    check_rate_limit(request)
-
+@app.post("/lookup", dependencies=[Depends(check_rate_limit)])
+def lookup(parameters: LookupParameters):
     try:
         output, coordinate = cached_lookup(
             parameters.x,

@@ -6,7 +6,7 @@ on Oracle Cloud. It's the ARM instance (VM.Standard.A1.Flex) with 2 ocpu and 12 
 import subprocess, threading
 from functools import lru_cache
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from _server_utils import check_rate_limit
@@ -63,8 +63,6 @@ def run_afni(x: float, y: float, z: float) -> str:
     return output.stdout
 
 
-@app.post("/afni")
-def whereami(coordinate: Coordinate, request: Request) -> dict[str, str]:
-    check_rate_limit(request)
-
+@app.post("/afni", dependencies=[Depends(check_rate_limit)])
+def whereami(coordinate: Coordinate) -> dict[str, str]:
     return {"output": run_afni(coordinate.x, coordinate.y, coordinate.z)}

@@ -11,11 +11,11 @@ Neuroimaging pipelines tailored for specific tasks and scan protocols in a multi
 - Miscellaneous utilities
 - Extracting Conners 4 data
 - Organizing NIH toolbox data
-- Look up brain regions for MNI coordinates (also available as a [web app](https://whereami-brain-lookup.duckdns.org) that accepts Talairach coordinates too)
+- Look up brain regions for MNI coordinates (also available as a [web app](https://whereami-brain-lookup.com) that accepts Talairach coordinates too)
 
 ## Web App (No Installation)
 
-Look up brain regions for a coordinate in the browser: https://whereami-brain-lookup.duckdns.org
+Look up brain regions for a coordinate in the browser: https://whereami-brain-lookup.com
 
 - Accepts MNI or Talairach coordinates (Talairach coordinates are converted to MNI with the Lancaster or Brett method)
 - Returns the text output from AFNI's `whereami` and figures for the Freesurfer MNI2009c DK parcellation and the Brodmann atlas for MNI 2009c - Pijnenburg AFNI version

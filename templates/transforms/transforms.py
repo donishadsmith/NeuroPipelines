@@ -157,9 +157,7 @@ def main():
         # To use it: convert an MNI pediatric coordinate to voxel space, read the shift
         # at that voxel, and add it to the original coordinate. The result can be
         # looked up in atlases defined on the adult MNI template.
-        kids_to_adult_shift = (mni_adult_to_pediatric_xyz - kids_xyz).astype(
-            np.float32
-        )
+        kids_to_adult_shift = (mni_adult_to_pediatric_xyz - kids_xyz).astype(np.float32)
 
         brain_mask = binary_dilation(kids_brain, iterations=2)
         kids_to_adult_shift[~brain_mask] = 0

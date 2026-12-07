@@ -172,7 +172,7 @@ def query_afni(x, y, z):
     request_data = {"x": x, "y": y, "z": z}
 
     response = requests.post(
-        "https://whereami-brain-lookup.duckdns.org/afni", json=request_data, timeout=30
+        "https://whereami-brain-lookup.com/afni", json=request_data, timeout=30
     )
     response.raise_for_status()
 
