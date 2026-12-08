@@ -135,7 +135,7 @@ async function render_content(post_request, response, error_message) {
 
         VIEWER.insertAdjacentHTML("beforeend",
             `
-                <p>3D location of MNI Coordinate (${body.coordinate[0]}, ${body.coordinate[1]}, ${body.coordinate[2]})</p>
+                <p>3D location of MNI Coordinate (${body.lookup_coordinate[0]}, ${body.lookup_coordinate[1]}, ${body.lookup_coordinate[2]})</p>
 
                 ${body.iframe}
 

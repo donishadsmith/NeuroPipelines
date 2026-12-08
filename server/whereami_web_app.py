@@ -11,11 +11,9 @@ from pydantic import BaseModel, Field
 from nilearn import plotting
 
 from whereami_middleman import (
-    PEDIATRIC_AGE_RANGES,
     TemplateSpace,
+    MNI_BOUNDS,
     run_pipeline,
-    to_cohort,
-    to_mni_adult,
 )
 from _server_utils import check_rate_limit
 from whereami_podman import run_afni
@@ -30,57 +28,12 @@ PROGRESS = threading.BoundedSemaphore(5)
 app = FastAPI(title="WhereAmI Web Lookup")
 
 
-MNI_BOUNDS = {"x": (-96.0, 96.0), "y": (-132.0, 96.0), "z": (-78.0, 114.0)}
-
-
 class LookupParameters(BaseModel):
     x: float = Field(ge=MNI_BOUNDS["x"][0], le=MNI_BOUNDS["x"][1])
     y: float = Field(ge=MNI_BOUNDS["y"][0], le=MNI_BOUNDS["y"][1])
     z: float = Field(ge=MNI_BOUNDS["z"][0], le=MNI_BOUNDS["z"][1])
     template_space: TemplateSpace
     transform_method: Literal["Lancaster", "Brett"] = "Lancaster"
-
-
-# extra ccheck
-def _check_mni_bounds(coordinate):
-    for value, (low, high) in zip(coordinate, MNI_BOUNDS.values()):
-        if not low <= value <= high:
-            raise HTTPException(
-                422,
-                f"Transformed MNI coordinate ({', '.join(f'{item:g}' for item in coordinate)}) "
-                "is outside the supported range.",
-            )
-
-
-def create_transform_text(
-    original_template_space, original_coordinate, coordinate, transform_method
-):
-    if original_template_space == "MNI adult":
-        return "Placeholder"
-
-    original_text = ", ".join(f"{value:g}" for value in original_coordinate)
-    transformed_text = ", ".join(f"{value:g}" for value in coordinate)
-
-    if original_template_space == "Talairach":
-        text = (
-            f"Transformed the original Talairach coordinates ({original_text}) to MNI space "
-            f"({transformed_text}) using the {transform_method} method.\n\n "
-            "IMPORTANT: Talairach to MNI transforms are approximate and can be off by several millimeters. "
-            "Coordinates near the cortical surface may land at the edge of the brain or outside it."
-        )
-    else:
-        cohort = to_cohort(original_template_space)
-        text = (
-            f"Transformed the original MNI pediatric coordinates ({original_text}) to MNI adult space "
-            f"({transformed_text}) using a nonlinear registration (ANTs SyN) between the "
-            f"MNIPediatricAsym {cohort} ({PEDIATRIC_AGE_RANGES[cohort]} years) and MNI152NLin2009cAsym templates. "
-            "The adult-space coordinate is used for the AFNI lookup, while figures drawn on the "
-            "pediatric template use the original coordinate.\n\n "
-            "IMPORTANT: Region labels come from adult atlases, so they are approximate for pediatric anatomy. "
-            "Coordinates that fall outside the pediatric template brain are passed through unchanged."
-        )
-
-    return text
 
 
 def to_base64(figure) -> str:
@@ -105,26 +58,18 @@ def cached_lookup(
         with PIPELINE_LOCK:
             try:
                 original_coordinate = [x, y, z]
-                coordinate = to_mni_adult(
-                    original_coordinate, template_space, transform_method
+
+                afni_text, output, coordinate_transform_text, lookup_coordinate = (
+                    run_pipeline(
+                        original_coordinate,
+                        None,
+                        template_space,
+                        transform_method,
+                        query=run_afni,
+                    )
                 )
 
-                if template_space == "Talairach":
-                    _check_mni_bounds(coordinate)
-
-                coordinate_transform_text = create_transform_text(
-                    template_space, original_coordinate, coordinate, transform_method
-                )
-
-                afni_text, output = run_pipeline(
-                    original_coordinate,
-                    None,
-                    template_space,
-                    transform_method,
-                    query=run_afni,
-                )
                 atlases = []
-
                 for content in output.values():
                     atlases.append(
                         (
@@ -142,7 +87,7 @@ def cached_lookup(
         "afni_text": afni_text,
         "coordinate_transform_text": coordinate_transform_text,
         "atlases": atlases,
-    }, coordinate
+    }, lookup_coordinate
 
 
 # the string is about 2.76 mb so i think i probably should have caddy compress this to be safe
@@ -159,7 +104,7 @@ def get_iframe(coordinate: list[float]) -> str:
 @app.post("/lookup", dependencies=[Depends(check_rate_limit)])
 def lookup(parameters: LookupParameters):
     try:
-        output, coordinate = cached_lookup(
+        output, lookup_coordinate = cached_lookup(
             parameters.x,
             parameters.y,
             parameters.z,
@@ -167,7 +112,11 @@ def lookup(parameters: LookupParameters):
             parameters.transform_method,
         )
 
-        return {**output, "iframe": get_iframe(coordinate), "coordinate": coordinate}
+        return {
+            **output,
+            "iframe": get_iframe(lookup_coordinate),
+            "lookup_coordinate": lookup_coordinate,
+        }
     except HTTPException:
         raise
     except requests.HTTPError as error:

@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-from bidsaid.parsers import _is_float
 from bidsaid.transforms import transform_coordinates
+from fastapi import HTTPException
 
 BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = (
@@ -62,11 +62,7 @@ TARGETS_DICT = {
     },
 }
 
-
-def _check_coordinate(coordinate):
-    if not all([_is_float(x) for x in coordinate]):
-        coordinate = list(map(str, coordinate))
-        raise ValueError(f"Invalid MNI coordinate: {','.join(coordinate)}")
+MNI_BOUNDS = {"x": (-96.0, 96.0), "y": (-132.0, 96.0), "z": (-78.0, 114.0)}
 
 
 def get_template_imgs(cohort):
@@ -146,6 +142,43 @@ def lancaster_transform(coord):
 
 
 TRANSFORM_DICT = {"Brett": brett_transform, "Lancaster": lancaster_transform}
+
+
+def _check_mni_bounds(coordinate):
+    for value, (low, high) in zip(coordinate, MNI_BOUNDS.values()):
+        if not low <= value <= high:
+            raise HTTPException(
+                422,
+                f"Transformed MNI coordinate ({', '.join(f'{item:g}' for item in coordinate)}) "
+                "is outside the supported range.",
+            )
+
+
+def create_transform_text(
+    original_template_space, original_coordinate, coordinate, transform_method
+):
+    if original_template_space == "MNI adult":
+        return "Placeholder"
+
+    original_text = ", ".join(f"{value:g}" for value in original_coordinate)
+    transformed_text = ", ".join(f"{value:g}" for value in coordinate)
+
+    if original_template_space == "Talairach":
+        text = (
+            f"Transformed the original Talairach coordinates ({original_text}) to MNI space "
+            f"({transformed_text}) using the {transform_method} method."
+        )
+    else:
+        cohort = to_cohort(original_template_space)
+        text = (
+            f"Transformed the original MNI pediatric coordinates ({original_text}) to MNI adult space "
+            f"({transformed_text}) using a nonlinear registration (ANTs SyN) between the "
+            f"MNIPediatricAsym {cohort} ({PEDIATRIC_AGE_RANGES[cohort]} years) and MNI152NLin2009cAsym templates. "
+            "The adult-space coordinate is used for the AFNI lookup, while figures drawn on the "
+            "pediatric template use the original coordinate."
+        )
+
+    return text
 
 
 def to_mni_adult(coordinate, template_space, transform_method="Lancaster"):
@@ -234,10 +267,20 @@ def run_pipeline(
     from bidsaid.masking import create_sphere_mask
     from bidsaid.files import get_entity_value
 
-    _check_coordinate(mni_coordinate)
+    is_talairach = template_space == "Talairach"
 
     cohort = to_cohort(template_space)
+    original_coordinate = [mni_coordinate[0], mni_coordinate[1], mni_coordinate[2]]
+
+    if is_talairach:
+        _check_mni_bounds(original_coordinate)
+
     lookup_coordinate = to_mni_adult(mni_coordinate, template_space, transform_method)
+
+    coordinate_transform_text = create_transform_text(
+        template_space, original_coordinate, lookup_coordinate, transform_method
+    )
+
     response = (
         query_afni(lookup_coordinate[0], lookup_coordinate[1], lookup_coordinate[2])
         if query is None
@@ -250,13 +293,9 @@ def run_pipeline(
     tpl = get_entity_value(template_mask_path, "tpl", return_entity_prefix=True)
     res = get_entity_value(template_mask_path, "res", return_entity_prefix=True)
 
-    mni_coordinate = (
-        list(map(float, mni_coordinate))
-        if template_space.startswith("MNI pediatric")
-        else lookup_coordinate
-    )
-
     output = {}
+
+    plotting_coordinate = lookup_coordinate if is_talairach else mni_coordinate
     for atlas, content in target_dict.items():
         sphere_radius = content["sphere_radius"]
         output.update({atlas: content})
@@ -265,7 +304,7 @@ def run_pipeline(
 
         if sphere_radius:
             sphere_mask = create_sphere_mask(
-                mni_coordinate, sphere_radius, nib.load(template_mask_path)
+                plotting_coordinate, sphere_radius, nib.load(template_mask_path)
             )
 
             figure, ax = plt.subplots(figsize=(12, 6))
@@ -280,16 +319,17 @@ def run_pipeline(
                 cmap=ListedColormap(["red"]),
                 colorbar=False,
                 black_bg=False,
+                cut_coords=plotting_coordinate,
             )
 
             figure.suptitle(
-                f"MNI coordinate ({mni_coordinate[0]:g}, {mni_coordinate[1]:g}, {mni_coordinate[2]:g}): "
+                f"MNI coordinate ({plotting_coordinate[0]:g}, {plotting_coordinate[1]:g}, {plotting_coordinate[2]:g}): "
                 f"{content['label_text']} {content['label']} ({content['sphere_radius_text']})\n{content['name']}",
                 fontsize=18,
             )
 
             if plot_dst_dir:
-                sphere_name = f"{tpl}_{res}_radius-{sphere_radius}mm_atlas-{atlas}_desc-sphere_plot_{mni_coordinate[0]}_{mni_coordinate[1]}_{mni_coordinate[2]}.png"
+                sphere_name = f"{tpl}_{res}_radius-{sphere_radius}mm_atlas-{atlas}_desc-sphere_plot_{plotting_coordinate[0]}_{plotting_coordinate[1]}_{plotting_coordinate[2]}.png"
 
                 sphere_filename = Path(plot_dst_dir) / sphere_name
                 sphere_filename.parent.mkdir(parents=True, exist_ok=True)
@@ -303,4 +343,4 @@ def run_pipeline(
                 }
             )
 
-    return response, output
+    return response, output, coordinate_transform_text, lookup_coordinate

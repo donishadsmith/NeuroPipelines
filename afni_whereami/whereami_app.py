@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "server"))
 
 import streamlit as st
 from _streamlit_utils import _select_content
-from whereami_middleman import run_pipeline, to_mni_adult
+from whereami_middleman import run_pipeline
 
 
 def clear_dir():
@@ -95,10 +95,11 @@ kwargs = {
 
 if st.button("Run Pipeline", type="primary"):
     with st.spinner("Processing..."):
-
         (
             st.session_state.afni_output_text,
             st.session_state.sphere_output,
+            st.session_state.coordinate_transform_text,
+            st.session_state.lookup_coordinate,
         ) = run_pipeline(**kwargs)
 
         from nilearn import plotting
@@ -106,19 +107,40 @@ if st.button("Run Pipeline", type="primary"):
 
         plt.close("all")
 
-        adult_coordinate = to_mni_adult(
-            kwargs["mni_coordinate"], kwargs["template_space"], transform_method
+        view = plotting.view_markers(
+            [st.session_state.lookup_coordinate], marker_size=10
         )
-        view = plotting.view_markers([adult_coordinate], marker_size=10)
         st.session_state.html = view.get_standalone()
-        st.session_state.current_coordinate = adult_coordinate
+
+if (
+    coordinate_transform_text := st.session_state.get("coordinate_transform_text")
+) and coordinate_transform_text != "Placeholder":
+    st.divider()
+
+    transform_title = (
+        "MNI pediatric coordinate to MNI adult coordinate"
+        if kwargs.get("template_space").startswith("MNI pediatric")
+        else "Talairach coordinate to MNI adult coordinate"
+    )
+
+    st.markdown(
+        f"## {transform_title}",
+        text_alignment="center",
+    )
+
+    st.text(
+        st.session_state.coordinate_transform_text.strip(),
+        width="content",
+        text_alignment="center",
+    )
+
 
 if st.session_state.get("html"):
     st.divider()
 
-    current_x, current_y, current_z = st.session_state.current_coordinate
+    lookup_x, lookup_y, lookup_z = st.session_state.lookup_coordinate
     st.markdown(
-        f"## 3D location of MNI Coordinate ({current_x:g}, {current_y:g}, {current_z:g})",
+        f"## 3D location of MNI Coordinate ({lookup_x:g}, {lookup_y:g}, {lookup_z:g})",
         text_alignment="center",
     )
 
