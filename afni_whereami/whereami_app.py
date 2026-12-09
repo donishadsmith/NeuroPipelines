@@ -47,13 +47,19 @@ col1, col2, col3 = st.columns(3)
 
 
 with col1:
-    X = st.number_input("X", help="X coordinate in MNI space.", format="%d", value=0)
+    X = st.number_input(
+        "X", help="X coordinate in MNI space.", format="%0.1f", value=0.0, step=0.5
+    )
 
 with col2:
-    Y = st.number_input("Y", help="Y coordinate in MNI space.", format="%d", value=0)
+    Y = st.number_input(
+        "Y", help="Y coordinate in MNI space.", format="%0.1f", value=0.0, step=0.5
+    )
 
 with col3:
-    Z = st.number_input("Z", help="Z coordinate in MNI space.", format="%d", value=0)
+    Z = st.number_input(
+        "Z", help="Z coordinate in MNI space.", format="%0.1f", value=0.0, step=0.5
+    )
 
 template_space = st.selectbox(
     "Template Space",

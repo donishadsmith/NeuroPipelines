@@ -225,7 +225,13 @@ def identify_target(output_text):
         if target_str in output_text:
             distance_info_index = output_text.index(target_str) + 1
             distance_info = output_text[distance_info_index]
-            label = distance_info.split(":", 1)[1].strip()
+            label = distance_info.split(":")[-1].strip()
+            for additional_text in output_text[distance_info_index + 1 :]:
+                if not additional_text.startswith("-AND-"):
+                    break
+
+                label += f"/{additional_text.removeprefix('-AND-').strip()}"
+                label = f"\n{label}"
 
             if "Focus point" in distance_info:
                 is_focus_point = True
@@ -355,6 +361,7 @@ def run_pipeline(
                     transform_method,
                 ),
                 fontsize=16,
+                wrap=True,
             )
 
             if plot_dst_dir:

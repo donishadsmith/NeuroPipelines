@@ -97,7 +97,7 @@ def identify_mni_regions(afni_img_path, coord_filename, atlas):
 
     data = {"Region": [], "Label Spatial Precision": []}
 
-    lines = [line.strip() for line in std_output if line]
+    lines = [line.strip() for line in std_output if len(line) > 0]
     block_indices = [
         index for index, line in enumerate(lines) if line.startswith(header_sentence)
     ]
@@ -107,7 +107,7 @@ def identify_mni_regions(afni_img_path, coord_filename, atlas):
         stop_index = (
             block_indices[pos + 1] if pos + 1 != len(block_indices) else len(lines)
         )
-        for line in lines[start_index:stop_index]:
+        for index, line in enumerate(lines[start_index:stop_index], start=start_index):
             if any(
                 line.startswith(target_line_header)
                 for target_line_header in target_line_headers
@@ -116,6 +116,12 @@ def identify_mni_regions(afni_img_path, coord_filename, atlas):
                 split_line = line.split(":")
                 region_name = split_line[-1].strip()
                 header_name = split_line[0].removeprefix("*").strip()
+
+                for additional_text in lines[index + 1 : stop_index]:
+                    if not additional_text.startswith("-AND-"):
+                        break
+
+                    region_name += f"/{additional_text.removeprefix('-AND-').strip()}"
 
                 break
 
