@@ -200,6 +200,14 @@
                 margin: 40px auto;
             }
 
+            #viewer .subtitle,
+            #text_section .subtitle {
+                font-size: 16px;
+                text-align: center;
+                opacity: 0.75;
+                margin: -12px 0 20px;
+            }
+
             #text_output {
                 font-size: 20px;
                 text-align: center;
@@ -357,13 +365,15 @@
         <div id="viewer"></div>
 
         <section id="text_section" class="result">
-            <h2>AFNI whereami output</h2>
+            <h2></h2>
+
+            <p class="subtitle" hidden></p>
 
             <pre id="text_output"></pre>
         </section>
 
         <section id="figures_section" class="result">
-            <h2>Distance between MNI coordinate and closest label</h2>
+            <h2>Distance to closest atlas label</h2>
 
             <div id="figures"></div>
         </section>

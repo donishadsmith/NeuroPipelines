@@ -13,6 +13,23 @@ def clear_dir():
     st.session_state.plot_dst_dir = None
 
 
+def create_converted_text():
+    run_template_space = st.session_state.get("run_template_space")
+
+    if not run_template_space or run_template_space == "MNI adult":
+        return None
+
+    original_text = ", ".join(
+        f"{value:g}" for value in st.session_state.original_coordinate
+    )
+    converted_text = f"converted from {run_template_space} ({original_text})"
+
+    if run_template_space == "Talairach":
+        converted_text += f" using the {st.session_state.run_transform_method} method"
+
+    return converted_text
+
+
 st.title("AFNI WhereAmI Pipeline")
 st.divider()
 
@@ -102,6 +119,10 @@ if st.button("Run Pipeline", type="primary"):
             st.session_state.lookup_coordinate,
         ) = run_pipeline(**kwargs)
 
+        st.session_state.original_coordinate = [X, Y, Z]
+        st.session_state.run_template_space = template_space
+        st.session_state.run_transform_method = transform_method
+
         from nilearn import plotting
         import matplotlib.pyplot as plt
 
@@ -112,6 +133,11 @@ if st.button("Run Pipeline", type="primary"):
         )
         st.session_state.html = view.get_standalone()
 
+lookup_text = ", ".join(
+    f"{value:g}" for value in st.session_state.get("lookup_coordinate", [])
+)
+converted_text = create_converted_text()
+
 if (
     coordinate_transform_text := st.session_state.get("coordinate_transform_text")
 ) and coordinate_transform_text != "Placeholder":
@@ -119,7 +145,7 @@ if (
 
     transform_title = (
         "MNI pediatric coordinate to MNI adult coordinate"
-        if kwargs.get("template_space").startswith("MNI pediatric")
+        if st.session_state.get("run_template_space", "").startswith("MNI pediatric")
         else "Talairach coordinate to MNI adult coordinate"
     )
 
@@ -138,11 +164,13 @@ if (
 if st.session_state.get("html"):
     st.divider()
 
-    lookup_x, lookup_y, lookup_z = st.session_state.lookup_coordinate
     st.markdown(
-        f"## 3D location of MNI Coordinate ({lookup_x:g}, {lookup_y:g}, {lookup_z:g})",
+        f"#### 3D location of MNI adult coordinate ({lookup_text})",
         text_alignment="center",
     )
+
+    if converted_text:
+        st.caption(converted_text, text_alignment="center")
 
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
@@ -156,7 +184,13 @@ if st.session_state.get("html"):
     st.divider()
 
 if st.session_state.get("afni_output_text"):
-    st.markdown("## AFNI whereami output", text_alignment="center")
+    st.markdown(
+        f"#### AFNI whereami output for MNI adult coordinate ({lookup_text})",
+        text_alignment="center",
+    )
+
+    if converted_text:
+        st.caption(converted_text, text_alignment="center")
 
     with st.container(horizontal_alignment="center"):
         st.text(
@@ -169,7 +203,7 @@ if st.session_state.get("afni_output_text"):
 
     if output := st.session_state.get("sphere_output"):
         st.markdown(
-            "## Distance between MNI coordinate and closest label",
+            "#### Distance to closest atlas label",
             text_alignment="center",
         )
 

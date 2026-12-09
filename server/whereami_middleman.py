@@ -174,7 +174,7 @@ def create_transform_text(
             f"Transformed the original MNI pediatric coordinates ({original_text}) to MNI adult space "
             f"({transformed_text}) using a nonlinear registration (ANTs SyN) between the "
             f"MNIPediatricAsym {cohort} ({PEDIATRIC_AGE_RANGES[cohort]} years) and MNI152NLin2009cAsym templates. "
-            "The adult-space coordinate is used for the AFNI lookup, while figures drawn on the "
+            "The adult-space coordinate is used for the AFNI lookup and 3D visualization, while figures drawn on the "
             "pediatric template use the original coordinate."
         )
 
@@ -253,6 +253,29 @@ def identify_target(output_text):
     return new_dict
 
 
+def create_figure_title(
+    template_space, plotting_coordinate, original_coordinate, content, transform_method
+):
+    is_talairach = template_space == "Talairach"
+    space_label = "MNI adult" if is_talairach else template_space
+    plotting_text = ", ".join(f"{value:g}" for value in plotting_coordinate)
+
+    title = (
+        f"{space_label} ({plotting_text}): "
+        f"{content['label_text']} {content['label']} ({content['sphere_radius_text']})\n"
+        f"{content['name']}"
+    )
+
+    if is_talairach:
+        original_text = ", ".join(f"{value:g}" for value in original_coordinate)
+        title += (
+            f"\nconverted from Talairach ({original_text}) "
+            f"using the {transform_method} method"
+        )
+
+    return title
+
+
 def run_pipeline(
     mni_coordinate,
     plot_dst_dir,
@@ -296,6 +319,7 @@ def run_pipeline(
     output = {}
 
     plotting_coordinate = lookup_coordinate if is_talairach else mni_coordinate
+
     for atlas, content in target_dict.items():
         sphere_radius = content["sphere_radius"]
         output.update({atlas: content})
@@ -323,9 +347,14 @@ def run_pipeline(
             )
 
             figure.suptitle(
-                f"MNI coordinate ({plotting_coordinate[0]:g}, {plotting_coordinate[1]:g}, {plotting_coordinate[2]:g}): "
-                f"{content['label_text']} {content['label']} ({content['sphere_radius_text']})\n{content['name']}",
-                fontsize=18,
+                create_figure_title(
+                    template_space,
+                    plotting_coordinate,
+                    original_coordinate,
+                    content,
+                    transform_method,
+                ),
+                fontsize=16,
             )
 
             if plot_dst_dir:

@@ -7,6 +7,8 @@ const TEXT_OUTPUT = /** @type {HTMLElement} */ (document.getElementById("text_ou
 const FIGURES = /** @type {HTMLElement} */ (document.getElementById("figures"));
 const TRANSFORM_TITLE = /** @type {HTMLElement} */ (document.getElementById("transform_title"));
 const TRANSFORM_TEXT = /** @type {HTMLElement} */ (document.getElementById("transform_text"));
+const TEXT_TITLE = /** @type {HTMLElement} */ (document.querySelector("#text_section h2"));
+const TEXT_SUBTITLE = /** @type {HTMLElement} */ (document.querySelector("#text_section .subtitle"));
 const ERROR = /** @type {HTMLElement} */ (document.getElementById("error"));
 const ERROR_MESSAGE = /** @type {HTMLElement} */ (document.getElementById("error_message"));
 const VIEWER = /** @type {HTMLElement} */ (document.getElementById("viewer"));
@@ -97,6 +99,9 @@ function reset_status() {
 function reset_output() {
     TRANSFORM_TITLE.textContent = "";
     TRANSFORM_TEXT.textContent = "";
+    TEXT_TITLE.textContent = "";
+    TEXT_SUBTITLE.textContent = "";
+    TEXT_SUBTITLE.hidden = true;
     TEXT_OUTPUT.textContent = "";
     FIGURES.replaceChildren();
     VIEWER.replaceChildren();
@@ -131,11 +136,32 @@ async function render_content(post_request, response, error_message) {
         }
 
         TRANSFORM_TEXT.textContent = body.coordinate_transform_text !== "Placeholder" ? body.coordinate_transform_text : "";
+
+        const lookup_text = body.lookup_coordinate.join(", ");
+        const is_converted = post_request.template_space !== "MNI adult";
+
+        let converted_text = "";
+        if (is_converted) {
+            converted_text = `converted from ${post_request.template_space} (${post_request.x}, ${post_request.y}, ${post_request.z})`;
+
+            if (post_request.template_space === "Talairach") {
+                converted_text += ` using the ${post_request.transform_method} method`;
+            }
+        }
+
+        TEXT_TITLE.textContent = `AFNI whereami output for MNI adult coordinate (${lookup_text})`;
+        TEXT_SUBTITLE.textContent = converted_text;
+        TEXT_SUBTITLE.hidden = !is_converted;
+
         TEXT_OUTPUT.textContent = body.afni_text;
+
+        const viewer_subtitle = is_converted ? `<p class="subtitle">${converted_text}</p>` : "";
 
         VIEWER.insertAdjacentHTML("beforeend",
             `
-                <p>3D location of MNI Coordinate (${body.lookup_coordinate[0]}, ${body.lookup_coordinate[1]}, ${body.lookup_coordinate[2]})</p>
+                <p>3D location of MNI adult coordinate (${lookup_text})</p>
+
+                ${viewer_subtitle}
 
                 ${body.iframe}
 
