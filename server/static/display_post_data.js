@@ -159,7 +159,7 @@ async function render_content(post_request, response, error_message) {
 
         VIEWER.insertAdjacentHTML("beforeend",
             `
-                <p>3D location of MNI adult coordinate (${lookup_text})</p>
+                <p class="target">3D location of MNI adult coordinate (${lookup_text})</p>
 
                 ${viewer_subtitle}
 
