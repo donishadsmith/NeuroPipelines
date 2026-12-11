@@ -337,7 +337,7 @@ def run_pipeline(
                 plotting_coordinate, sphere_radius, nib.load(template_mask_path)
             )
 
-            figure, ax = plt.subplots(figsize=(12, 6))
+            figure, ax = plt.subplots(figsize=(10, 4))
             ax.remove()
 
             display = plot_roi(
@@ -360,7 +360,7 @@ def run_pipeline(
                     content,
                     transform_method,
                 ),
-                fontsize=16,
+                fontsize=14,
                 wrap=True,
             )
 
