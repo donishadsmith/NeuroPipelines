@@ -14,7 +14,7 @@ APP_DIRS = [
     ".streamlit",
     "afni_whereami",
     "bids_conversion_pipeline",
-    "connors",
+    "conners",
     "events",
     "masks",
     "merge_data",

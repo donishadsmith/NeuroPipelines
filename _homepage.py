@@ -66,8 +66,8 @@ with col2:
     st.page_link("move_files/move_files_app.py", label="**Move BIDS Files**")
     st.caption("Move BIDS files to a BIDS-compliant directory.")
 
-    st.page_link("connors/connors_app.py", label="**Connors 4**")
-    st.caption("Extract Connors 4 scores from PDF files.")
+    st.page_link("conners/conners_app.py", label="**Conners 4**")
+    st.caption("Extract Conners 4 scores from PDF files.")
 
     st.page_link("nih_toolbox/nih_toolbox_app.py", label="**NIH Toolbox**")
     st.caption("Convert NIH Toolbox from long form to wide form.")

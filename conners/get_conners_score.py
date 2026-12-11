@@ -344,11 +344,11 @@ def get_target_list(table: list[list[str]], target_name: str) -> list[str, None]
 def get_score(
     table_column_map: dict[str, int], line: list[str] | None, score_type: str
 ) -> str:
-    connors_column_field_map = {"T score": "T-score", "%": "90% CI"}
-    connors_field_name = connors_column_field_map[score_type]
-    connors_field_index = table_column_map[connors_field_name]
+    conners_column_field_map = {"T score": "T-score", "%": "90% CI"}
+    conners_field_name = conners_column_field_map[score_type]
+    conners_field_index = table_column_map[conners_field_name]
 
-    return line[connors_field_index]
+    return line[conners_field_index]
 
 
 def extract_conners_datafields(
@@ -435,7 +435,7 @@ def run_pipeline(
         zip(create_unique_column_dict(), UNIQUE_DATA_FIELD_NAMES)
     )
 
-    LGR.info("Extracting Connors data...")
+    LGR.info("Extracting Conners data...")
     extracted_conners_data_dict = data_fields_dict | extract_conners_datafields(
         reformatted_pdf_files, conners_data_fields_dict
     )

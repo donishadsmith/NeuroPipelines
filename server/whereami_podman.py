@@ -50,7 +50,7 @@ def run_afni(x: float, y: float, z: float) -> str:
     try:
         with (
             RUNNING
-        ):  # one thread can call afni at a time and the lock must first be released
+        ):  # two threads can call afni at a time and a slot must first be released
             output = subprocess.run(
                 [
                     "podman",
