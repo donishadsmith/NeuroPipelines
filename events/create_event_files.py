@@ -428,7 +428,7 @@ def _create_nback_eprime_events_files(
                     convert_to_seconds=[
                         "StimDisplay.OnsetTime",
                         "StimDisplay.OffsetTime",
-                        "StimDisplay.RTTime",
+                        "StimDisplay.RT",
                     ],
                     rest_block_codes="Rest",
                     quit_code="Quit",
@@ -464,10 +464,10 @@ def _create_nback_eprime_events_files(
                 response_required_only=True,
             )
             events["reaction_time"] = extractor.extract_mean_reaction_times(
-                reaction_time_column_name="StimDisplay.RTTime",
+                reaction_time_column_name="StimDisplay.RT",
             )
             events["response_count"] = extractor.extract_response_counts(
-                reaction_time_column_name="StimDisplay.RTTime",
+                reaction_time_column_name="StimDisplay.RT",
             )
             event_df = pd.DataFrame(events)
 
