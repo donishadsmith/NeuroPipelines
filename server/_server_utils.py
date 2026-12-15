@@ -32,10 +32,10 @@ def rate_limit_key(raw_address: str) -> str:
 def check_rate_limit(request: Request) -> None:
     visitor = rate_limit_key(visitor_address(request))
 
-    current_time = time.monotonic()
-
     with RATE_LOCK:
+        current_time = time.monotonic()
         history = RECENT_REQUESTS[visitor]
+
         while history and current_time - history[0] > WINDOW:
             history.popleft()
 

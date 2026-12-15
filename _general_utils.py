@@ -214,8 +214,6 @@ def _check_subjects_visits_file(
                     f"A 'dose' column is required in {subjects_visits_file}"
                 )
             valid_file = False
-        else:
-            valid_file = True
 
     if len(subjects_visits_df.columns) > 2 and "dose" not in subjects_visits_df.columns:
         LGR.warning(
