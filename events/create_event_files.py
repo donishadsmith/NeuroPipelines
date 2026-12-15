@@ -43,6 +43,25 @@ FILE_SIZE_MINIMUM_KB = {
     },
 }
 
+SEARCH_TERM = {
+    "kids": {
+        "flanker": "*FL8*.xls",
+        "mtle": "*PEARencN*.xls",
+        "mtlr": "*PEARretN*.xls",
+        "princess": "*FMRI_STC_ADHD*.edat3",
+        "nback": "*DirecNet_WorkingMemory*.edat3",
+    },
+    "adults": {
+        "flanker": "*FL8*.xls",
+        "simplegng": "*SimpleRepeatGNG_3T*.log",
+        "complexgng": "*RepeatSimpleGNG_3T*.log",
+        "nback": "*",  # all in a single folder anyway
+        "mtle": "*PEARencAN*.xls",
+        "mtlr": "*PEARretAN*.xls",
+    },
+}
+
+
 def _filter_log_files(log_files, subjects, exclude_filenames):
     log_files = list(log_files)
     if subjects:
@@ -75,7 +94,7 @@ def _get_minimum_file_size(cohort, task, minimum_file_size):
 
 
 def _copy_event_files(log_dir, temp_dir, cohort, task, minimum_file_size):
-    for event_file in log_dir.glob("*"):
+    for event_file in log_dir.rglob(SEARCH_TERM[cohort][task]):
         minimum_file_size = _get_minimum_file_size(cohort, task, minimum_file_size)
         if os.path.getsize(event_file) < minimum_file_size:
             LGR.warning(
@@ -688,7 +707,7 @@ def _create_princess_events_files(
             csv_path = convert_edat3_to_text(edat_file, dst_path=tmpfile.name)
 
             # Moving cue time to onset column
-            input_df = pd.read_csv(csv_path, sep=",",  encoding="utf-8-sig")
+            input_df = pd.read_csv(csv_path, sep=",", encoding="utf-8-sig")
             input_df.loc[
                 ~input_df["indicatie.OnsetTime"].isna(), "dagnacht.OnsetTime"
             ] = input_df.loc[
