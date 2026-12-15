@@ -223,7 +223,9 @@ def get_cluster_results_df(analysis_dir, cluster_mask_filename):
         )
     )
 
-    return pd.read_csv(cluster_result_file, sep=None, engine="python")
+    return pd.read_csv(
+        cluster_result_file, sep=None, engine="python", encoding="utf-8-sig"
+    )
 
 
 def main(
@@ -260,7 +262,9 @@ def main(
             )
             continue
 
-        data_table = pd.read_csv(data_table_file, sep=None, engine="python")
+        data_table = pd.read_csv(
+            data_table_file, sep=None, engine="python", encoding="utf-8-sig"
+        )
         data_table["Subj"] = data_table["Subj"].astype(str)
         if cohort == "kids":
             data_table["dose"] = data_table["dose"].astype(int)

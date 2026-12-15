@@ -453,7 +453,9 @@ def order_columns_names(columns):
 
 def create_data_table(bids_dir, datacontainer, subject_list, beta_files, cohort):
     bids_dir = Path(bids_dir)
-    participants_df = pd.read_csv(bids_dir / "participants.tsv", sep="\t")
+    participants_df = pd.read_csv(
+        bids_dir / "participants.tsv", sep="\t", encoding="utf-8-sig"
+    )
 
     session_files = sorted(list(bids_dir.rglob("sub-*_sessions.tsv")))
     sessions_dfs = []
@@ -461,7 +463,7 @@ def create_data_table(bids_dir, datacontainer, subject_list, beta_files, cohort)
         if (sub_id := get_entity_value(session_file, "sub")) not in subject_list:
             continue
 
-        df = pd.read_csv(session_file, sep="\t")
+        df = pd.read_csv(session_file, sep="\t", encoding="utf-8-sig")
         df["participant_id"] = f"sub-{sub_id}"
 
         subject_beta_files = [str(file) for file in beta_files if sub_id in str(file)]

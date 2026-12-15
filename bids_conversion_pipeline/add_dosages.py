@@ -47,7 +47,9 @@ def run_pipeline(
         ]
 
     for sessions_tsv_file in sessions_tsv_list:
-        sessions_tsv_df = pd.read_csv(sessions_tsv_file, sep=None, engine="python")
+        sessions_tsv_df = pd.read_csv(
+            sessions_tsv_file, sep=None, engine="python", encoding="utf-8-sig"
+        )
         if "acq_time" not in sessions_tsv_df.columns:
             LGR.critical(
                 f"Skipping {sessions_tsv_file}. The sessions TSV file must have an 'acq_time' column."

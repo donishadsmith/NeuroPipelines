@@ -189,7 +189,7 @@ def _check_subjects_visits_file(
         subjects_visits_df = pd.read_excel(subjects_visits_file)
     else:
         subjects_visits_df = pd.read_csv(
-            subjects_visits_file, sep=None, engine="python"
+            subjects_visits_file, sep=None, engine="python", encoding="utf-8-sig"
         )
 
     subjects_visits_df.columns = [col.strip() for col in subjects_visits_df.columns]
@@ -266,7 +266,7 @@ def get_template_imgs(cohort):
 
 
 def guess_delimiter(file: str | Path):
-    with open(file, "r") as f:
+    with open(file, "r", encoding="utf-8-sig") as f:
         sep = csv.Sniffer().sniff(f.readline()).delimiter
 
     return sep

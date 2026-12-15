@@ -281,10 +281,10 @@ def _get_dataframe(filename):
     except:
         pass
 
-    df = pd.read_csv(filename, sep=None, engine="python")
+    df = pd.read_csv(filename, sep=None, engine="python", encoding="utf-8-sig")
     if "nifti_prefix_filename" not in df.columns:
         # Any separator will work
-        df = pd.read_csv(filename)
+        df = pd.read_csv(filename, encoding="utf-8-sig")
         if "nifti_prefix_filename" not in df.columns:
             raise Exception(
                 "`exclude_niftis_file` must contain a column named 'nifti_prefix_filename'."

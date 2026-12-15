@@ -462,7 +462,7 @@ def create_seed_masks(
     plot_parent_path = sphere_parent_path / "plots"
     plot_parent_path.mkdir(parents=True, exist_ok=True)
 
-    clusters_table = pd.read_csv(cluster_table_filename, sep=",")
+    clusters_table = pd.read_csv(cluster_table_filename, sep=",", encoding="utf-8-sig")
 
     clusters_table["Cluster ID"] = clusters_table["Cluster ID"].astype(str)
     mask_primary = clusters_table["Cluster ID"].str.isdigit()

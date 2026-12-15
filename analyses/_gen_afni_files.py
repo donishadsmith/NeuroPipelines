@@ -211,7 +211,7 @@ def create_timing_files(
     timing_dir = subject_dir / "timing_files" / (task if append_task_name else "")
     timing_dir.mkdir(parents=True, exist_ok=True)
 
-    event_df = pd.read_csv(event_file, sep="\t")
+    event_df = pd.read_csv(event_file, sep="\t", encoding="utf-8-sig")
     trial_types = event_df["trial_type"].unique()
 
     for trial_type in trial_types:

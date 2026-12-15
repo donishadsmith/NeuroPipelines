@@ -15,7 +15,7 @@ def _get_demographic_df(demographics_file):
 
     try:
         demographic_df = pd.read_csv(
-            demographics_file, sep=None, engine="python", encoding="utf-8"
+            demographics_file, sep=None, engine="python", encoding="utf-8-sig"
         )
     except UnicodeDecodeError:
         demographic_df = pd.read_csv(
@@ -34,7 +34,7 @@ def _change_dtype(merged_df):
 
 
 def run_pipeline(participants_tsv_path, demographics_file, covariates_to_add) -> None:
-    participant_df = pd.read_csv(participants_tsv_path, sep="\t")
+    participant_df = pd.read_csv(participants_tsv_path, sep="\t", encoding="utf-8-sig")
     demographic_df = _get_demographic_df(demographics_file)
     demographic_df.columns = [col.strip() for col in demographic_df.columns]
     if "participant_id" not in demographic_df.columns:

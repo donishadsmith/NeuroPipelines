@@ -171,7 +171,9 @@ def _get_n_volumes_to_keep(task, tr, n_volumes):
 
 
 def _get_censor_mask(nifti_file, n_volumes, fd_threshold, n_keep=None):
-    confounds_tsv_df = pd.read_csv(_get_confounds_file(nifti_file), sep="\t").fillna(0)
+    confounds_tsv_df = pd.read_csv(
+        _get_confounds_file(nifti_file), sep="\t", encoding="utf-8-sig"
+    ).fillna(0)
     n_dummy_scans = compute_n_dummy_scans(confounds_tsv_df)
     censor_mask = create_censor_mask(
         confounds_tsv_df,

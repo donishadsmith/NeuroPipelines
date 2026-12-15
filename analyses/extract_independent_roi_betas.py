@@ -150,7 +150,9 @@ def _get_cmd_args():
 def build_data_table(bids_dir, subject_list, beta_files, cohort):
     """Lighter version of function in second_level.py"""
     bids_dir = Path(bids_dir)
-    participants_df = pd.read_csv(bids_dir / "participants.tsv", sep="\t")
+    participants_df = pd.read_csv(
+        bids_dir / "participants.tsv", sep="\t", encoding="utf-8-sig"
+    )
 
     session_files = sorted(list(bids_dir.rglob("sub-*_sessions.tsv")))
     sessions_dfs = []
@@ -160,7 +162,7 @@ def build_data_table(bids_dir, subject_list, beta_files, cohort):
         if sub_id not in subject_list:
             continue
 
-        df = pd.read_csv(session_file, sep="\t")
+        df = pd.read_csv(session_file, sep="\t", encoding="utf-8-sig")
         df["participant_id"] = f"sub-{sub_id}"
 
         subject_beta_files = [str(f) for f in beta_files if sub_id in str(f)]

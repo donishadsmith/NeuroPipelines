@@ -100,7 +100,7 @@ def run_pipeline(
 ):
     unorganized_nih_toolbox_file = Path(unorganized_nih_toolbox_file)
     unorganized_df = pd.read_csv(
-        unorganized_nih_toolbox_file, sep=None, engine="python"
+        unorganized_nih_toolbox_file, sep=None, engine="python", encoding="utf-8-sig"
     )
 
     instrument_column = COLUMN_NAMES[cohort]["Instruments"]

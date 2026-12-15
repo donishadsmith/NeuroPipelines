@@ -22,7 +22,9 @@ def run_pipeline(src_dir, subjects_visits_file, output_dir=None):
         else:
             is_xlsx = False
             sep = guess_delimiter(subjects_visits_file)
-            subjects_visits_df = pd.read_csv(subjects_visits_file, sep=sep)
+            subjects_visits_df = pd.read_csv(
+                subjects_visits_file, sep=sep, encoding="utf-8-sig"
+            )
     else:
         subjects_visits_df = pd.DataFrame({"participant_id": [], "date": []})
 

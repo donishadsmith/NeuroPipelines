@@ -676,7 +676,9 @@ def main(
         )
         subject_dir.mkdir(parents=True, exist_ok=True)
 
-        confounds_df = pd.read_csv(confounds_tsv_file, sep="\t").fillna(0)
+        confounds_df = pd.read_csv(
+            confounds_tsv_file, sep="\t", encoding="utf-8-sig"
+        ).fillna(0)
 
         try:
             censor_mask, censor_info = check_censoring(

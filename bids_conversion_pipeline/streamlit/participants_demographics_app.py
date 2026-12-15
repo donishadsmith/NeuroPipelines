@@ -46,7 +46,8 @@ if st.button(
         st.session_state.participants_tsv_path = file
         if (
             Path(file).name == "participants.tsv"
-            and "participant_id" in pd.read_csv(file, sep="\t").columns
+            and "participant_id"
+            in pd.read_csv(file, sep="\t", encoding="utf-8-sig").columns
         ):
             st.session_state.valid_participants_tsv = True
         else:

@@ -149,7 +149,9 @@ def add_region_information_to_data(
     )
     coord_filename.parent.mkdir(parents=True, exist_ok=True)
 
-    cluster_table = pd.read_csv(cluster_table_filename, sep=None, engine="python")
+    cluster_table = pd.read_csv(
+        cluster_table_filename, sep=None, engine="python", encoding="utf-8-sig"
+    )
 
     temporary_cluster_table = (
         cluster_table.copy(deep=True) if cohort == "kids" else cluster_table

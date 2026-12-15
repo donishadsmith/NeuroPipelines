@@ -43,7 +43,6 @@ FILE_SIZE_MINIMUM_KB = {
     },
 }
 
-
 def _filter_log_files(log_files, subjects, exclude_filenames):
     log_files = list(log_files)
     if subjects:
@@ -404,7 +403,7 @@ def _create_nback_eprime_events_files(
         try:
             csv_path = convert_edat3_to_text(edat_file, dst_path=tmpfile.name)
 
-            input_df = pd.read_csv(csv_path, sep=",")
+            input_df = pd.read_csv(csv_path, sep=",", encoding="utf-8-sig")
             input_df["StimDisplay.OffsetTime"] = input_df[
                 "StimDisplay.OnsetTime"
             ].tolist() + input_df["StimDisplay.OnsetToOnsetTime"].to_numpy(copy=True)
@@ -689,7 +688,7 @@ def _create_princess_events_files(
             csv_path = convert_edat3_to_text(edat_file, dst_path=tmpfile.name)
 
             # Moving cue time to onset column
-            input_df = pd.read_csv(csv_path, sep=",")
+            input_df = pd.read_csv(csv_path, sep=",",  encoding="utf-8-sig")
             input_df.loc[
                 ~input_df["indicatie.OnsetTime"].isna(), "dagnacht.OnsetTime"
             ] = input_df.loc[

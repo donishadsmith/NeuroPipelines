@@ -54,7 +54,9 @@ def run_pipeline(
     is_event_task = task not in BLOCK_TASKS[cohort]
     behavioral_data_dict = {"participant_id": [], "session_id": [], "date": []}
     if behavioral_data_file:
-        behavioral_df = pd.read_csv(behavioral_data_file, sep=None, engine="python")
+        behavioral_df = pd.read_csv(
+            behavioral_data_file, sep=None, engine="python", encoding="utf-8-sig"
+        )
 
     events_files = list(dst_dir.glob(f"*{task}*_events.tsv"))
 
@@ -76,7 +78,7 @@ def run_pipeline(
         behavioral_data_dict["session_id"].append(session_id)
         behavioral_data_dict["date"].append(date)
 
-        events_df = pd.read_csv(event_file, sep="\t")
+        events_df = pd.read_csv(event_file, sep="\t", encoding="utf-8-sig")
         trial_types = [x for x in events_df["trial_type"].unique() if "cue" not in x]
 
         if index == 0:

@@ -16,7 +16,7 @@ def _create_or_append_participants_tsv(
             bids_dir, save_df=False, return_df=True
         )
     else:
-        participants_df = pd.read_csv(tsv_file[0], sep="\t")
+        participants_df = pd.read_csv(tsv_file[0], sep="\t", encoding="utf-8-sig")
 
     new_participants_df = create_participant_tsv(
         bids_dir, save_df=False, return_df=True
