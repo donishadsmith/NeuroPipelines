@@ -151,9 +151,9 @@ def get_task_deconvolve_kids_cmd(
     if task == "nback":
         stims = (
             f"-stim_times {{label}} {timing_dir / 'nback_cue.1D'} 'BLOCK(2, 1)' -stim_label {{label}} nback_cue ",
-            f"-stim_times {{label}} {timing_dir / 'center.1D'} 'BLOCK(32, 1)' -stim_label {{label}} center ",
-            f"-stim_times {{label}} {timing_dir / '1-back.1D'} 'BLOCK(32, 1)' -stim_label {{label}} 1-back ",
-            f"-stim_times {{label}} {timing_dir / '2-back.1D'} 'BLOCK(32, 1)' -stim_label {{label}} 2-back ",
+            f"-stim_times {{label}} {timing_dir / 'center.1D'} 'BLOCK(35, 1)' -stim_label {{label}} center ",
+            f"-stim_times {{label}} {timing_dir / '1-back.1D'} 'BLOCK(35, 1)' -stim_label {{label}} 1-back ",
+            f"-stim_times {{label}} {timing_dir / '2-back.1D'} 'BLOCK(35, 1)' -stim_label {{label}} 2-back ",
             f"-stim_file {{label}} {ppi_dir / 'PPI_nback_cue.1D'} -stim_label {{label}} PPI_nback_cue ",
             f"-stim_file {{label}} {ppi_dir / 'PPI_center.1D'} -stim_label {{label}} PPI_center ",
             f"-stim_file {{label}} {ppi_dir / 'PPI_1-back.1D'} -stim_label {{label}} PPI_1-back ",

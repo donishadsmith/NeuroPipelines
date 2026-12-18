@@ -472,9 +472,7 @@ def _create_nback_eprime_events_files(
             events["onset"] = extractor.extract_onsets(
                 scanner_start_time=scanner_onset_time
             )
-            events["duration"] = extractor.extract_durations(
-                offset_column_name="StimDisplay.OffsetTime"
-            )
+            events["duration"] = extractor.extract_durations()
             events["trial_type"] = extractor.extract_trial_types()
             events["accuracy"] = extractor.extract_mean_accuracies(
                 subject_response_column="StimDisplay.RESP",
@@ -490,7 +488,7 @@ def _create_nback_eprime_events_files(
             event_df = pd.DataFrame(events)
 
             event_df["duration"] = event_df["duration"].apply(
-                lambda x: x if not np.isnan(x) else 34.0
+                lambda x: x if not np.isnan(x) else 37.0
             )
 
             # Split cue from block, which is 2 seconds before each stimulus

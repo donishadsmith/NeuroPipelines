@@ -44,7 +44,7 @@ EVENT_RELATED_TASKS = ["flanker", "simplegng", "complexgng"]
 CONDITION_DURATIONS = {
     "kids": {
         "flanker": 0.8,
-        "nback": 32,
+        "nback": 35,
         "princess": 52,
         "mtle": 18,
         "mtlr": 18,
