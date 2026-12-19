@@ -438,7 +438,7 @@ def collapse_within_subject_doses(glt_data_table, datacontainer, second_level_gl
 def replace_whitespace_with_underscores(data_table):
     for column in data_table.columns:
         if is_object_dtype(data_table[column]) or is_string_dtype(data_table[column]):
-            data_table[column] = data_table[column].str.replace(" ", "_")
+            data_table[column] = data_table[column].str.strip().str.replace(" ", "_")
 
     return data_table
 
