@@ -33,17 +33,29 @@ col1, col2, col3 = st.columns(3)
 
 with col1:
     X = st.number_input(
-        "X", help="X coordinate in MNI or Talairach.", format="%d", value=0
+        "X",
+        help="X coordinate in MNI or Talairach.",
+        format="%.6f",
+        value=0.0,
+        step=0.1,
     )
 
 with col2:
     Y = st.number_input(
-        "Y", help="Y coordinate in MNI or Talairach.", format="%d", value=0
+        "Y",
+        help="Y coordinate in MNI or Talairach.",
+        format="%.6f",
+        value=0.0,
+        step=0.1,
     )
 
 with col3:
     Z = st.number_input(
-        "Z", help="Z coordinate in MNI or Talairach.", format="%d", value=0
+        "Z",
+        help="Z coordinate in MNI or Talairach.",
+        format="%.6f",
+        value=0.0,
+        step=0.1,
     )
 
 sphere_radius = st.number_input(
@@ -58,7 +70,10 @@ sphere_radius = st.number_input(
 original_coordinate_space = st.selectbox(
     "Original Coordinate Space",
     ("MNI", "Talairach"),
-    help="The original space of the coordinate.",
+    help=(
+        "MNI coordinates must already be in the selected template. For Kids, "
+        "Talairach coordinates are converted to adult MNI and then to MNIPediatricAsym cohort-1."
+    ),
 )
 
 if original_coordinate_space == "Talairach":
@@ -67,8 +82,7 @@ if original_coordinate_space == "Talairach":
         ("Lancaster", "Brett"),
         help=(
             "The method to use to transform the Talairach coordinate to MNI space. "
-            "Use the Lancaster method unless the paper is pre-2010 or specifically "
-            "states that the Brett transform was used."
+            "Use the method reported by the source when known."
         ),
     )
 else:

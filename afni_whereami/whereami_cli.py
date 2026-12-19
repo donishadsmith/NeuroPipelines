@@ -19,7 +19,8 @@ def _get_cmd_args():
         dest="mni_coordinate",
         required=True,
         nargs=3,
-        help="The MNI coordinate.",
+        type=float,
+        help="The coordinate in the selected template space.",
     )
     parser.add_argument(
         "--dst_dir",
@@ -53,7 +54,10 @@ def _get_cmd_args():
 if __name__ == "__main__":
     _get_cmd_args = _get_cmd_args()
     args = _get_cmd_args.parse_args()
-    output_text, output = run_pipeline(**vars(args))
+    output_text, output, coordinate_transform_text, _ = run_pipeline(**vars(args))
+
+    if args.template_space != "MNI adult":
+        print(coordinate_transform_text)
 
     if output:
         for _, content in output.items():

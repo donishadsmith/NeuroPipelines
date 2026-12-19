@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-from bidsaid.transforms import transform_coordinates
+from bidsaid.transforms import talairach_to_mni, transform_coordinates
 from fastapi import HTTPException
 
 BASE_DIR = Path(__file__).parent
@@ -80,70 +80,6 @@ def to_cohort(template_space: TemplateSpace) -> str:
             return "adults"
 
 
-# https://github.com/fieldtrip/fieldtrip/blob/master/private/tal2mni.m
-# Matthew Brent 2021 tal -> MNI
-# https://brainmap.org/training/TalairachVersusMNI.pdf
-def brett_transform(coord):
-    rotn = np.array(
-        [
-            [1.0000, 0.0000, 0.0000, 0.0000],
-            [0.0000, 0.9988, 0.0500, 0.0000],
-            [0.0000, -0.0500, 0.9988, 0.0000],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    upz = np.array(
-        [
-            [0.9900, 0.0000, 0.0000, 0.0000],
-            [0.0000, 0.9700, 0.0000, 0.0000],
-            [0.0000, 0.0000, 0.9200, 0.0000],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    downz = np.array(
-        [
-            [0.9900, 0.0000, 0.0000, 0.0000],
-            [0.0000, 0.9700, 0.0000, 0.0000],
-            [0.0000, 0.0000, 0.8400, 0.0000],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    coord = np.array(coord + [1.0])
-    coord = np.dot(np.linalg.inv(rotn), coord)
-
-    # Matrix used depends on if its below or above
-    # the AC
-    if coord[2] < 0:
-        coord = np.dot(np.linalg.inv(downz), coord)
-    else:
-        coord = np.dot(np.linalg.inv(upz), coord)
-
-    return (np.round(coord[:3], 1) + 0.0).tolist()
-
-
-# Affine taken from nimare
-# https://pmc.ncbi.nlm.nih.gov/articles/PMC6871323/
-def lancaster_transform(coord):
-    icbm_other_affine = np.array(
-        [
-            [0.9357, 0.0029, -0.0072, -1.0423],
-            [-0.0065, 0.9396, -0.0726, -1.3940],
-            [0.0103, 0.0752, 0.8967, 3.6475],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    coord = np.dot(np.array(coord + [1]), np.linalg.inv(icbm_other_affine.T))[:3]
-
-    return (np.round(coord[:3], 1) + 0.0).tolist()
-
-
-TRANSFORM_DICT = {"Brett": brett_transform, "Lancaster": lancaster_transform}
-
-
 def _check_mni_bounds(coordinate):
     for value, (low, high) in zip(coordinate, MNI_BOUNDS.values()):
         if not low <= value <= high:
@@ -186,7 +122,9 @@ def to_mni_adult(coordinate, template_space, transform_method="Lancaster"):
 
     match template_space:
         case "Talairach":
-            return TRANSFORM_DICT[transform_method](coordinate)
+            transformed_coordinate = talairach_to_mni(
+                coordinate, method=transform_method
+            )
         case _ if template_space.startswith("MNI pediatric"):
             cohort = template_space.split(" ")[-1]
             transformed_coordinate = transform_coordinates(
@@ -194,10 +132,10 @@ def to_mni_adult(coordinate, template_space, transform_method="Lancaster"):
                 source=f"MNIPediatricAsym:{cohort}",
                 target="MNI152NLin2009cAsym",
             )
-
-            return (np.round(transformed_coordinate, 1) + 0.0).tolist()
         case _:
             return coordinate
+
+    return (np.round(transformed_coordinate, 1) + 0.0).tolist()
 
 
 @lru_cache(maxsize=1024)
@@ -301,10 +239,10 @@ def run_pipeline(
     cohort = to_cohort(template_space)
     original_coordinate = [mni_coordinate[0], mni_coordinate[1], mni_coordinate[2]]
 
-    if is_talairach:
-        _check_mni_bounds(original_coordinate)
-
     lookup_coordinate = to_mni_adult(mni_coordinate, template_space, transform_method)
+
+    if is_talairach:
+        _check_mni_bounds(lookup_coordinate)
 
     coordinate_transform_text = create_transform_text(
         template_space, original_coordinate, lookup_coordinate, transform_method

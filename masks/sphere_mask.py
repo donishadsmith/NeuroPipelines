@@ -7,77 +7,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-import numpy as np
+from bidsaid.transforms import talairach_to_mni, transform_coordinates
 
 from _general_utils import _check_coordinate, get_template_imgs
 
 
-# https://github.com/fieldtrip/fieldtrip/blob/master/private/tal2mni.m
-# Matthew Brent 2021 tal -> MNI
-# https://brainmap.org/training/TalairachVersusMNI.pdf
-def brett_transform(coord):
-    rotn = np.array(
-        [
-            [1.0000, 0.0000, 0.0000, 0.0000],
-            [0.0000, 0.9988, 0.0500, 0.0000],
-            [0.0000, -0.0500, 0.9988, 0.0000],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    upz = np.array(
-        [
-            [0.9900, 0.0000, 0.0000, 0.0000],
-            [0.0000, 0.9700, 0.0000, 0.0000],
-            [0.0000, 0.0000, 0.9200, 0.0000],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    downz = np.array(
-        [
-            [0.9900, 0.0000, 0.0000, 0.0000],
-            [0.0000, 0.9700, 0.0000, 0.0000],
-            [0.0000, 0.0000, 0.8400, 0.0000],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    coord = np.array(coord + [1.0])
-    coord = np.dot(np.linalg.inv(rotn), coord)
-
-    # Matrix used depends on if its below or above
-    # the AC
-    if coord[2] < 0:
-        coord = np.dot(np.linalg.inv(downz), coord)
-    else:
-        coord = np.dot(np.linalg.inv(upz), coord)
-
-    return np.round(coord[:3]).tolist()
-
-
-# Affine taken from nimare
-# https://pmc.ncbi.nlm.nih.gov/articles/PMC6871323/
-def lancaster_transform(coord):
-    icbm_other_affine = np.array(
-        [
-            [0.9357, 0.0029, -0.0072, -1.0423],
-            [-0.0065, 0.9396, -0.0726, -1.3940],
-            [0.0103, 0.0752, 0.8967, 3.6475],
-            [0.0000, 0.0000, 0.0000, 1.0000],
-        ]
-    )
-
-    coord = np.dot(np.array(coord + [1]), np.linalg.inv(icbm_other_affine.T))[:3]
-
-    return np.round(coord[:3]).tolist()
-
-
-TRANSFORM_DICT = {"Brett": brett_transform, "Lancaster": lancaster_transform}
-
-
 def create_transform_text(
-    original_coordinate_space, original_coordinate, coordinate, transform_method
+    original_coordinate_space, original_coordinate, coordinate, transform_method, cohort
 ):
     if original_coordinate_space == "MNI":
         return "Placeholder"
@@ -85,9 +21,20 @@ def create_transform_text(
     original_text = ", ".join(f"{value:g}" for value in original_coordinate)
     transformed_text = ", ".join(f"{value:g}" for value in coordinate)
 
+    if cohort == "kids":
+        text = (
+            f"Converted the Talairach coordinates ({original_text}) to MNI space using "
+            f"the {transform_method} method, then mapped the MNI estimate from "
+            f"MNI152NLin2009cAsym to MNIPediatricAsym cohort-1 ({transformed_text})."
+        )
+    else:
+        text = (
+            f"Transformed the original Talairach coordinates ({original_text}) to MNI space "
+            f"({transformed_text}) using the {transform_method} method."
+        )
+
     return (
-        f"Transformed the original Talairach coordinates ({original_text}) to MNI space "
-        f"({transformed_text}) using the {transform_method} method.\n\n "
+        f"{text}\n\n"
         "IMPORTANT: Talairach to MNI transforms are approximate and can be off by several millimeters. "
         "Coordinates near the cortical surface may land at the edge of the brain or just outside it."
     )
@@ -118,10 +65,17 @@ def run_pipeline(
     template_mask = nib.load(template_mask_path)
 
     original_coordinate = coordinate
-    if original_coordinate_space != "MNI":
-        coordinate = TRANSFORM_DICT[transform_method](coordinate)
+    if original_coordinate_space == "Talairach":
+        coordinate = talairach_to_mni(coordinate, method=transform_method)
 
-    coord_name = "_".join([str(x) for x in coordinate])
+        if cohort == "kids":
+            coordinate = transform_coordinates(
+                coordinate,
+                source="MNI152NLin2009cAsym",
+                target="MNIPediatricAsym:cohort-1",
+            )
+
+    coord_name = "_".join(str(round(float(x), 6)) for x in coordinate)
     tpl = get_entity_value(template_mask_path, "tpl", return_entity_prefix=True)
     res = get_entity_value(template_mask_path, "res", return_entity_prefix=True)
 
@@ -164,6 +118,10 @@ def run_pipeline(
         plot_filename,
         figure,
         create_transform_text(
-            original_coordinate_space, original_coordinate, coordinate, transform_method
+            original_coordinate_space,
+            original_coordinate,
+            coordinate,
+            transform_method,
+            cohort,
         ),
     )

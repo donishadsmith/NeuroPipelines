@@ -24,6 +24,7 @@ def _get_cmd_args():
         dest="coordinate",
         required=True,
         nargs=3,
+        type=float,
         help="The coordinate in MNI or Talairach space.",
     )
     parser.add_argument(
@@ -40,7 +41,10 @@ def _get_cmd_args():
         default="MNI",
         choices=["MNI", "Talairach"],
         type=str,
-        help="The original space of the coordinate.",
+        help=(
+            "MNI coordinates must already be in the selected template. For kids, "
+            "Talairach coordinates are converted to adult MNI and then to MNIPediatricAsym cohort-1."
+        ),
     )
     parser.add_argument(
         "--transform_method",
@@ -51,13 +55,12 @@ def _get_cmd_args():
         type=str,
         help=(
             "Method for transforming the Talairach coordinate to MNI space. "
-            "Use the Lancaster method unless the paper is pre-2007/2008 or specifically "
-            "states that the Brett transform was used."
+            "Use the method reported by the source when known."
         ),
     )
     parser.add_argument(
         "--use_black_bg",
-        dest="dst_dir",
+        dest="use_black_bg",
         required=False,
         default=False,
         type=_convert_to_bool,
