@@ -146,21 +146,19 @@ def resample_seed_img(seed_img, subject_nifti_img):
 
 
 def get_coordinate_from_filename(filepath, replace_underscore=True):
-    filepath = Path(filepath)
-    possible_coordinate = ""
+    name = Path(filepath).name
+    for extension in (".nii.gz", ".nii", ".csv"):
+        if name.lower().endswith(extension):
+            name = name[: -len(extension)]
+            break
 
     markers = ("_sphere_mask_", "-sphere_mask_", "_cluster_mask_", "_individual_betas_")
     for marker in markers:
-        if marker in filepath.name:
-            possible_coordinate = filepath.name.split(marker)[1]
-            suffix = "".join(filepath.suffixes[3:])
-            possible_coordinate = possible_coordinate.removesuffix(suffix)
-            if replace_underscore:
-                possible_coordinate = possible_coordinate.replace("_", ",")
+        if marker in name:
+            coordinate = name.rsplit(marker, 1)[1]
+            return coordinate.replace("_", ",") if replace_underscore else coordinate
 
-            break
-
-    return possible_coordinate
+    return ""
 
 
 def create_beta_files(

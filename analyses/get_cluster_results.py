@@ -545,7 +545,7 @@ def main(
         )
     )
 
-    appended_cluster_correction = False
+    reports_with_cluster_correction = set()
 
     for first_level_glt_label, second_level_glt_code in first_level_glt_label_list:
         report_path = (
@@ -585,7 +585,7 @@ def main(
                 parametric_cluster_correction_p,
             )
 
-            if not appended_cluster_correction:
+            if report_path not in reports_with_cluster_correction:
                 HTMLReport.append_section(
                     report_path,
                     "sections/parametric_cluster_correction.html",
@@ -596,7 +596,7 @@ def main(
                         "parametric_cluster_size_threshold": cluster_size,
                     },
                 )
-                appended_cluster_correction = True
+                reports_with_cluster_correction.add(report_path)
 
             thresholded_img = threshold_img(
                 nib.load(zcore_map_filename),
