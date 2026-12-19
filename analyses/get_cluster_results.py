@@ -13,6 +13,7 @@ from bidsaid.parsers import _is_float
 from bidsaid.masking import create_sphere_mask
 
 from _report import HTMLReport
+from _second_level_utils import cluster_alpha
 from _utils import (
     create_condition_label_str,
     delete_dir,
@@ -120,8 +121,8 @@ def _get_cmd_args():
         dest="parametric_cluster_correction_p",
         required=False,
         default=0.05,
-        type=float,
-        help="P-value for cluster correction. Only used for the parametric approach.",
+        type=cluster_alpha,
+        help="Cluster-level alpha to select from the 3dClustSim table.",
     )
     parser.add_argument(
         "--template_mask_path",
@@ -198,21 +199,56 @@ def get_zscore_map_and_mask(
     return Path(zcore_map_filename), group_mask_filename
 
 
+def get_cluster_alphas(filename):
+    requested = []
+    with filename.open() as file:
+        for line in file:
+            if " -athr " in line:
+                requested = line.split(" -athr ", 1)[1].split(" -", 1)[0].split()
+
+            field, _, values = line.partition("|")
+            if field.strip("# \t") == "pthr":
+                alphas = list(map(float, values.split()))
+                break
+        else:
+            raise ValueError(f"Missing 3dClustSim pthr header in {filename}")
+
+    if requested and requested != ["LOTS"]:
+        exact = sorted(map(float, requested), reverse=True)
+        if len(exact) != len(alphas) or not np.allclose(
+            exact, alphas, rtol=np.finfo(np.float32).eps, atol=0.000005
+        ):
+            raise ValueError(
+                f"3dClustSim -athr values disagree with the header in {filename}"
+            )
+        alphas = exact
+
+    if not alphas or len(set(alphas)) != len(alphas):
+        raise ValueError(f"Missing or duplicate cluster alpha values in {filename}")
+
+    return alphas
+
+
 def get_cluster_correction_table(
     analysis_dir, task, entity_key, first_level_glt_label, parametric_connectivity
 ):
-    cluster_correction_filename = next(
-        analysis_dir.rglob(
-            f"task-{task}_{entity_key}-{first_level_glt_label}"
-            f"_desc-cluster_correction.{parametric_connectivity}_bisided.1D"
+    filename = (
+        f"task-{task}_{entity_key}-{first_level_glt_label}"
+        f"_desc-cluster_correction.{parametric_connectivity}_bisided.1D"
+    )
+    matches = list(analysis_dir.rglob(filename))
+    if len(matches) != 1:
+        raise ValueError(
+            f"Expected one {filename} under {analysis_dir}, found {len(matches)}."
         )
-    )
-    cluster_correction_table = pd.DataFrame(
-        np.loadtxt(cluster_correction_filename),
-        columns=["pthr", ".10000", ".05000", ".02000", ".01000"],
-    )
 
-    return cluster_correction_table.astype(float)
+    cluster_correction_filename = matches[0]
+    alphas = get_cluster_alphas(cluster_correction_filename)
+
+    return pd.DataFrame(
+        np.loadtxt(cluster_correction_filename, ndmin=2),
+        columns=["pthr", *alphas],
+    )
 
 
 def get_cluster_size(
@@ -221,24 +257,25 @@ def get_cluster_size(
     parametric_cluster_correction_p,
     verbose=True,
 ):
-    cluster_p_values = list(map(float, cluster_correction_table.columns[1:]))
-    cluster_p_values_arr = np.array(cluster_p_values)
-    clust_p_index = (
-        np.where((cluster_p_values_arr == parametric_cluster_correction_p) == True)[0][
-            0
-        ]
-        + 1
-    )
-    cluster_p_str = cluster_correction_table.columns[clust_p_index]
-
-    cluster_size = int(
-        np.ceil(
-            cluster_correction_table.loc[
-                cluster_correction_table["pthr"] == parametric_voxel_correction_p,
-                cluster_p_str,
-            ].to_numpy(copy=True)[0]
+    alphas = cluster_correction_table.columns[1:]
+    if parametric_cluster_correction_p not in alphas:
+        raise ValueError(
+            f"Cluster alpha {parametric_cluster_correction_p} was not simulated. "
+            f"Available alphas: {alphas.tolist()}"
         )
-    )
+
+    rows = cluster_correction_table["pthr"] == parametric_voxel_correction_p
+    if rows.sum() != 1:
+        raise ValueError(
+            f"Expected one 3dClustSim row for voxel p={parametric_voxel_correction_p}. "
+            f"Available thresholds: {cluster_correction_table['pthr'].tolist()}"
+        )
+
+    extent = cluster_correction_table.loc[rows, parametric_cluster_correction_p].item()
+    if not np.isfinite(extent) or extent <= 0:
+        raise ValueError(f"Invalid 3dClustSim cluster size: {extent}")
+
+    cluster_size = int(np.ceil(extent))
 
     if verbose:
         LGR.info(
@@ -528,16 +565,34 @@ def main(
     analysis_dir = Path(analysis_dir)
     dst_dir = Path(dst_dir)
 
-    delete_dir(dst_dir / "cluster_results" / method)
-    delete_dir(dst_dir / "cluster_masks" / method)
-    delete_dir(dst_dir / "stat_plots" / method)
-    delete_dir(dst_dir / "sphere_masks" / method)
-
     LGR.info(f"TASK: {task}, METHOD: {method}")
 
     first_level_glt_labels = get_first_level_gltsym_codes(
         cohort, task, analysis_type, caller="get_cluster_results"
     )
+    cluster_sizes = {}
+    if method == "parametric":
+        if not afni_img_path:
+            LGR.warning("afni_img_path is required when method is parametric.")
+            sys.exit(1)
+
+        for label in first_level_glt_labels:
+            table = get_cluster_correction_table(
+                analysis_dir,
+                task,
+                get_contrast_entity_key(label),
+                label,
+                parametric_connectivity,
+            )
+            cluster_sizes[label] = get_cluster_size(
+                table, parametric_voxel_correction_p, parametric_cluster_correction_p
+            )
+
+    delete_dir(dst_dir / "cluster_results" / method)
+    delete_dir(dst_dir / "cluster_masks" / method)
+    delete_dir(dst_dir / "stat_plots" / method)
+    delete_dir(dst_dir / "sphere_masks" / method)
+
     first_level_glt_label_list = list(
         itertools.product(
             first_level_glt_labels,
@@ -559,10 +614,7 @@ def main(
         )
 
         if method == "parametric":
-            if not afni_img_path:
-                LGR.warning("afni_img_path is required when method is parametric.")
-                sys.exit(1)
-
+            cluster_size = cluster_sizes[first_level_glt_label]
             zcore_map_filename, group_mask_filename = get_zscore_map_and_mask(
                 analysis_dir,
                 afni_img_path,
@@ -570,19 +622,6 @@ def main(
                 entity_key,
                 first_level_glt_label,
                 second_level_glt_code,
-            )
-
-            cluster_correction_table = get_cluster_correction_table(
-                analysis_dir,
-                task,
-                entity_key,
-                first_level_glt_label,
-                parametric_connectivity,
-            )
-            cluster_size = get_cluster_size(
-                cluster_correction_table,
-                parametric_voxel_correction_p,
-                parametric_cluster_correction_p,
             )
 
             if report_path not in reports_with_cluster_correction:
@@ -605,7 +644,7 @@ def main(
                 cluster_threshold=cluster_size,
             )
             thresholded_filename = str(zcore_map_filename).replace(
-                f"-parametric_z_map", "-parametric_cluster_corrected"
+                "-parametric_z_map", "-parametric_cluster_corrected"
             )
             LGR.info(f"Saving thresholded image to: {thresholded_filename}")
             nib.save(thresholded_img, thresholded_filename)

@@ -1,4 +1,4 @@
-import shutil, subprocess
+import argparse, shutil, subprocess
 from pathlib import Path
 
 import nibabel as nib, numpy as np
@@ -9,6 +9,24 @@ from nilearn.image import new_img_like
 from _utils import get_contrast_entity_key, delete_file
 
 LGR = setup_logger(__name__)
+
+
+def cluster_alpha(value):
+    alpha = float(value)
+    if not 0 < alpha <= 0.5:
+        raise argparse.ArgumentTypeError("Cluster alpha must be in (0, 0.5].")
+
+    return alpha
+
+
+def add_cluster_alpha_argument(parser):
+    parser.add_argument(
+        "--parametric_cluster_alphas",
+        nargs="+",
+        type=cluster_alpha,
+        metavar="ALPHA",
+        help="Cluster-level alpha values for 3dClustSim -athr. Omit to use AFNI's defaults.",
+    )
 
 
 def estimate_noise_smoothness(
@@ -53,6 +71,7 @@ def perform_cluster_simulation(
     group_mask_filename,
     acf_parameters_filename,
     first_level_glt,
+    parametric_cluster_alphas=None,
 ):
     task = get_entity_value(group_mask_filename.name, "task")
     entity_key = get_contrast_entity_key(group_mask_filename)
@@ -69,6 +88,12 @@ def perform_cluster_simulation(
         f"-prefix {output_filename_prefix} "
         f"-acf $(awk 'NR == 2 {{print $1, $2, $3}}' {acf_parameters_filename})"
     )
+
+    if parametric_cluster_alphas:
+        alphas = sorted(
+            set(map(cluster_alpha, parametric_cluster_alphas)), reverse=True
+        )
+        cmd += " -athr " + " ".join(map(str, alphas))
 
     LGR.info(f"Running 3dClustSim: {cmd}")
     subprocess.run(cmd, shell=True, check=True)

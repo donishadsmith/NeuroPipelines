@@ -67,6 +67,7 @@ TFCE_H=${TFCE_H:-2}
 TFCE_E=${TFCE_E:-0.5}
 TFCE_C=${NONPARAMETRIC_CONNECTIVITY:-6}
 NONPARAMETRIC_CLUSTER_CORRECTION_P=${NONPARAMETRIC_CLUSTER_CORRECTION_P:-0.05}
+PARAMETRIC_CLUSTER_CORRECTION_P=${PARAMETRIC_CLUSTER_CORRECTION_P:-0.05}
 
 # Path to native Palm
 export PATH=$PATH:/projects/bigos_lab/software/PALM
@@ -124,11 +125,16 @@ fi
 
 if [[ $METHOD == "parametric" && -n $AFNI_IMG_PATH ]]; then
 	CMD+=" --afni_img_path $AFNI_IMG_PATH"
+
+	if [[ -n $PARAMETRIC_CLUSTER_ALPHAS || $PARAMETRIC_CLUSTER_CORRECTION_P != 0.05 ]]; then
+		CMD+=" --parametric_cluster_alphas $PARAMETRIC_CLUSTER_CORRECTION_P $PARAMETRIC_CLUSTER_ALPHAS"
+	fi
 fi
 
 echo Task ID: $SLURM_ARRAY_TASK_ID
 echo Commandline: $CMD
-eval $CMD
+read -r -a ARGS <<< "$CMD"
+"${ARGS[@]}"
 EXITCODE=$?
 
 echo Exit Code: $EXITCODE

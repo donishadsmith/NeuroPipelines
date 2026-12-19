@@ -15,6 +15,7 @@ from bidsaid.cli import none_or
 from _denoising import remove_collinear_columns
 from _report import HTMLReport
 from _second_level_utils import (
+    add_cluster_alpha_argument,
     estimate_noise_smoothness,
     perform_cluster_simulation,
     threshold_palm_output,
@@ -251,6 +252,7 @@ def _get_cmd_args():
             "See https://www.fmrib.ox.ac.uk/datasets/techrep/tr08ss1/tr08ss1.pdf"
         ),
     )
+    add_cluster_alpha_argument(parser)
     parser.add_argument(
         "--nonparametric_cluster_correction_p",
         dest="nonparametric_cluster_correction_p",
@@ -1416,6 +1418,7 @@ def main(
     exclude_niftis_file,
     categorical_covariates,
     numerical_covariates,
+    parametric_cluster_alphas=None,
 ):
     bids_dir = Path(bids_dir)
     deriv_dir = Path(deriv_dir) if deriv_dir else None
@@ -1614,6 +1617,7 @@ def main(
                 group_mask_filename,
                 acf_parameters_filename,
                 first_level_glt_label,
+                parametric_cluster_alphas=parametric_cluster_alphas,
             )
 
             acf_lines = acf_parameters_filename.read_text().strip().splitlines()

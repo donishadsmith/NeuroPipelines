@@ -70,19 +70,20 @@ export GPPI_FALTUNG_PENALTY_SYNTAX="012 0"               # Deconvolution penalty
 # ------------------------------------------------
 # PARAMETERS FOR SECOND LEVEL
 # ------------------------------------------------
-export CATEGORICAL_COVARIATES="None"                    # Categorical covariates to include in model; separated by space (e.g., "sex race ethnicity"), set to "None" to use no covariates
-export NUMERICAL_COVARIATES="None"                      # Numerical covariates to include in model; separated by space (e.g., "n_censored_volumes age mean_fd_after_censoring"), set to "None" to use no covariates
-export GM_MASK_THRESHOLD=0.20                           # Choose a float between 0.20-0.30; Uses a gray matter probability mask to threshold group mask
-export APRIORI_IMG_PATH="None"                          # Path to an apriori mask to restrict search space, set to "None" to not specify a path
-export EXCLUDE_NIFTIS_FILE="None"                       # Path to a text file containing prefixes of the filename of the NIfTI images to exclude, set to "None" to not specify a path
-                                                        # should contain a single column named 'nifti_prefix_filename'
-export PARAMETRIC_VOXEL_CORRECTION_P=0.001              # Cluster forming threshold for parametric method
-export PARAMETRIC_CLUSTER_CORRECTION_P=0.05             # Cluster correction threshold for parametric method
-export PARAMETRIC_CONNECTIVITY="NN1"                    # The connectivity for parametric
+export CATEGORICAL_COVARIATES="None"                                    # Categorical covariates to include in model; separated by space (e.g., "sex race ethnicity"), set to "None" to use no covariates
+export NUMERICAL_COVARIATES="None"                                      # Numerical covariates to include in model; separated by space (e.g., "n_censored_volumes age mean_fd_after_censoring"), set to "None" to use no covariates
+export GM_MASK_THRESHOLD=0.20                                           # Choose a float between 0.20-0.30; Uses a gray matter probability mask to threshold group mask
+export APRIORI_IMG_PATH="None"                                          # Path to an apriori mask to restrict search space, set to "None" to not specify a path
+export EXCLUDE_NIFTIS_FILE="None"                                       # Path to a text file containing prefixes of the filename of the NIfTI images to exclude, set to "None" to not specify a path
+                                                                        # should contain a single column named 'nifti_prefix_filename'
+export PARAMETRIC_VOXEL_CORRECTION_P=0.001                              # Cluster forming threshold for parametric method
+export PARAMETRIC_CLUSTER_CORRECTION_P=0.05                             # Cluster correction threshold for parametric method
+export PARAMETRIC_CLUSTER_ALPHAS="${PARAMETRIC_CLUSTER_ALPHAS:-}"       # Extra cluster-level alphas for 3dClustSim, separated by spaces (e.g., "0.025 0.005"). Leave empty for no extras.
+export PARAMETRIC_CONNECTIVITY="NN1"                                    # The connectivity for parametric
 
-export TFCE_H=2                                         # The height power for nonparametric method
-export TFCE_E=0.5                                       # The extent power for nonparametric method
-export NONPARAMETRIC_CONNECTIVITY=6                     # The connectivity for parametric
+export TFCE_H=2                                                         # The height power for nonparametric method
+export TFCE_E=0.5                                                       # The extent power for nonparametric method
+export NONPARAMETRIC_CONNECTIVITY=6                                     # The connectivity for the nonparametric method
 
 # ------------------------------------------------
 # PARAMETERS USED WHEN GETTING THE CLUSTER RESULTS

@@ -5,7 +5,11 @@ from bidsaid.logging import setup_logger
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from _second_level_utils import estimate_noise_smoothness, perform_cluster_simulation
+from _second_level_utils import (
+    add_cluster_alpha_argument,
+    estimate_noise_smoothness,
+    perform_cluster_simulation,
+)
 from _utils import (
     get_contrast_entity_key,
     get_first_level_gltsym_codes,
@@ -50,10 +54,20 @@ def _get_cmd_args():
         help="The type of analysis performed (glm or gPPI).",
     )
 
+    add_cluster_alpha_argument(parser)
+
     return parser
 
 
-def main(analysis_dir, dst_dir, afni_img_path, cohort, task, analysis_type):
+def main(
+    analysis_dir,
+    dst_dir,
+    afni_img_path,
+    cohort,
+    task,
+    analysis_type,
+    parametric_cluster_alphas=None,
+):
     analysis_dir = Path(analysis_dir)
     dst_dir = Path(dst_dir)
 
@@ -90,6 +104,7 @@ def main(analysis_dir, dst_dir, afni_img_path, cohort, task, analysis_type):
             group_mask_filename,
             acf_parameters_filename,
             first_level_glt_label,
+            parametric_cluster_alphas=parametric_cluster_alphas,
         )
 
 

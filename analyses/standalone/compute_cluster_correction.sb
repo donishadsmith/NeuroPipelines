@@ -10,7 +10,8 @@
 #SBATCH --output=/projects/bigos_lab/mph-study/code/logs/compute_cluster_correction_%A_%a.out
 #SBATCH --error=/projects/bigos_lab/mph-study/code/logs/compute_cluster_correction_%A_%a.err
 # ---------------------------------------------------------------------------------------------
-ANALYSIS_TYPE="glm" # glm or gPPI
+ANALYSIS_TYPE=${ANALYSIS_TYPE:-glm} # glm or gPPI
+PARAMETRIC_CLUSTER_CORRECTION_P=${PARAMETRIC_CLUSTER_CORRECTION_P:-0.05}
 
 COHORT="kids" # kids or adults
 BIDS_DIR="/projects/bigos_lab/mph-study/kids/dset"
@@ -28,7 +29,7 @@ else
 	TASK=${TASKS[${SLURM_ARRAY_TASK_ID}]}
 fi
 
-ANALYSIS_DIR="$BIDS_DIR/derivatives/glm/$TASK"
+ANALYSIS_DIR="$BIDS_DIR/derivatives/$ANALYSIS_TYPE/$TASK"
 
 CMD="$PYTHON compute_cluster_correction.py \
     --analysis_dir $ANALYSIS_DIR \
@@ -38,14 +39,20 @@ CMD="$PYTHON compute_cluster_correction.py \
 	--task $TASK \
 	--analysis_type $ANALYSIS_TYPE"
 
+if [[ -n $PARAMETRIC_CLUSTER_ALPHAS || $PARAMETRIC_CLUSTER_CORRECTION_P != 0.05 ]]; then
+	CMD+=" --parametric_cluster_alphas $PARAMETRIC_CLUSTER_CORRECTION_P $PARAMETRIC_CLUSTER_ALPHAS"
+fi
+
 # hostname
 # id
 # getent passwd "$(id -u)" || echo "getent failed"
 
 echo Task ID: $SLURM_ARRAY_TASK_ID
 echo Commandline: $CMD
-eval $CMD
+read -r -a ARGS <<< "$CMD"
+"${ARGS[@]}"
+EXITCODE=$?
 
-echo Exit Code: $?
+echo Exit Code: $EXITCODE
 date
-exit $?
+exit $EXITCODE
