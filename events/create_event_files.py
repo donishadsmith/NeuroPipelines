@@ -265,50 +265,120 @@ def _create_flanker_events_files(
     return excel_files
 
 
-# Nogo trials with false alarm (indicating a button press) with an even number of
-# preceeding go trials is considered correct
-# Since 0 is an even number, also assuming the abscence of preceeding go trials
-# means the nogo trial should be responsed to.
-def _determine_complexgng_nogo_accuracy(event_df):
-    nogo_indices = event_df[
-        event_df["trial_type"].str.fullmatch(r".*Nogo.*")
-    ].index.tolist()
-    trial_responses = (
-        event_df.loc[nogo_indices, "response"]
-        .apply(lambda x: x.replace(" ", "_"))
-        .values
-    )
-    is_false_alarm = np.where(np.array(trial_responses) == "false_alarm", True, False)
-    n_preceeding_go_trials = np.array(
-        [
-            int(nogo_string.split(";")[-1])
-            for nogo_string in event_df.loc[nogo_indices, "trial_type"].values
-        ]
-    )
-    has_even_preceeding_go_trials = np.where(
-        n_preceeding_go_trials % 2 == 0, True, False
-    )
-
-    return np.where(
-        has_even_preceeding_go_trials & is_false_alarm
-        | ~has_even_preceeding_go_trials & ~is_false_alarm,
-        "correct",
-        "incorrect",
-    )
-
-
 # https://pmc.ncbi.nlm.nih.gov/articles/PMC4517984/
-# Primary difference is that the simplegng is just a regular go-no go task
-# (go when green stop when red)
-# The complex go-no requires a press on go and a press only on nogo trials that are
-# preceeded by an even number of go trials
-# Stimulus duration is 300 ms
-# Based on Presentation experimental design, the nogo has the form
-# 1;{stimuli_presentation_number};Nogo;;{number_of_preceeding_gos}
-# Important: based on the Philips exam cards these tasks use ascending slice timing with 0 slice gap, so
-# there will be cross slice excitation. In addition, these tasks use a TR of 2.5 and have 98
-# volumes so collect 245 seconds of data. The Presentation tasks last for ~260 seconds, so the BIDS events
-# for this file is truncated to drop trials at the end if the onset and duration exceeds the 245 second limit
+def _get_gng_block(log_file, task):
+    df = load_presentation_log(
+        log_file,
+        convert_to_seconds=["Time", "Duration"],
+        initial_column_headers=("Subject", "Trial"),
+    )
+    block_type = {"simplegng": "Simple", "complexgng": "Repeat"}[task]
+    pictures = df["Event Type"] == "Picture"
+    block_names = df["Code"].str.split(";", n=1).str[0]
+    if "Trial_Type(str)" not in df:
+        df["Trial_Type(str)"] = df["Code"].str.split(";").str[2]
+
+    trials = df.loc[
+        pictures & block_names.str.fullmatch(rf"{block_type} Block [12]", na=False)
+    ]
+
+    if trials.empty:
+        LGR.warning(f"Skipping {log_file.name}. No {block_type} block found.")
+        return None
+
+    waits = pictures & (df["Code"] == "scanner trigger")
+    first = trials.index[0]
+    if (
+        block_names.loc[trials.index].nunique() > 1
+        or waits.loc[first : trials.index[-1]].any()
+    ):
+        LGR.warning(f"Skipping {log_file.name}. Multiple {block_type} blocks found.")
+        return None
+
+    preceding = df.index[
+        (df.index < first)
+        & pictures
+        & (waits | df["Trial_Type(str)"].isin(["Go", "Nogo"]))
+    ]
+    trigger = None
+    if len(preceding) and waits.loc[preceding[-1]]:
+        wait = preceding[-1]
+        responses = df.loc[
+            (df.index > wait)
+            & (df.index < first)
+            & (df["Trial"] == df.loc[wait, "Trial"])
+            & (df["Event Type"] == "Response")
+            & df["Code"].isin(["2", "5"])
+        ]
+        if not responses.empty and responses.iloc[0]["Code"] == "2":
+            trigger = responses.index[0]
+
+    if trigger is None:
+        LGR.warning(
+            f"Skipping {log_file.name}. Missing scanner response 2 or skipped {block_type} block."
+        )
+        return None
+
+    return df.loc[
+        (df.index == trigger)
+        | df.index.isin(trials.index)
+        | (
+            (df.index >= first)
+            & df["Trial"].isin(trials["Trial"])
+            & (df["Event Type"] == "Response")
+            & (df["Code"] == "1")
+        )
+    ].copy()
+
+
+def _extract_gng_events(log_file, task):
+    block = _get_gng_block(log_file, task)
+    if block is None:
+        return None
+
+    extractor = PresentationEventExtractor(
+        block,
+        trial_types=("Go", "Nogo"),
+        trial_column_name="Trial_Type(str)",
+        scanner_event_type="Response",
+        scanner_trigger_code="2",
+    )
+
+    event_df = pd.DataFrame(
+        {
+            "onset": extractor.extract_onsets(),
+            "duration": extractor.extract_durations(),
+            "trial_type": extractor.extract_trial_types(),
+            "response": extractor.extract_responses(),
+            "reaction_time": extractor.extract_reaction_times(),
+            "accuracy": extractor.extract_accuracies(
+                {
+                    "hit": "correct",
+                    "miss": "incorrect",
+                    "other": "correct",
+                    "false_alarm": "incorrect",
+                    "false alarm": "incorrect",
+                    "incorrect": "incorrect",
+                }
+            ),
+        }
+    )
+
+    if task == "complexgng":
+        event_df["n_preceeding_go_trials"] = pd.to_numeric(
+            block.loc[block["Event Type"] == "Picture", "Code"].str.extract(
+                r";Nogo;;(\d+);?$", expand=False
+            )
+        ).to_numpy()
+
+    event_df["trial_type"] = event_df["trial_type"].str.lower()
+    event_df["trial_type_accuracy"] = (
+        event_df["trial_type"] + "_" + event_df["accuracy"]
+    )
+
+    return event_df[(event_df["onset"] + event_df["duration"]).round(4) <= 98 * 2.5]
+
+
 def _create_gng_events_files(
     temp_dir, dst_dir, task, subjects, subjects_visits_df, exclude_filenames, caller
 ):
@@ -317,82 +387,15 @@ def _create_gng_events_files(
         temp_dir.glob(f"*{task_name}*.log"), subjects, exclude_filenames
     )
     for log_file in log_files:
-        trial_types = ("Go", "Nogo") if task == "simplegng" else (".*Go.*", ".*Nogo.*")
-        trial_column_name = "Trial_Type(str)" if task == "simplegng" else "Code"
         try:
-            extractor = PresentationEventExtractor(
-                log_file,
-                convert_to_seconds=["Time", "Duration"],
-                trial_types=trial_types,
-                initial_column_headers=["Subject", "Trial"],
-                scanner_event_type="Picture",
-                trial_column_name=trial_column_name,
-                scanner_trigger_code="scanner trigger",
-            )
-        except:
+            event_df = _extract_gng_events(log_file, task)
+            if event_df is None:
+                continue
+        except Exception:
             LGR.exception(
-                f"An event file could not be created for the following file: {log_file}",
-                exc_info=True,
+                f"An event file could not be created for the following file: {log_file}"
             )
             continue
-
-        events = {}
-        events["onset"] = extractor.extract_onsets()
-        events["duration"] = extractor.extract_durations()
-        events["trial_type"] = extractor.extract_trial_types()
-        events["response"] = extractor.extract_responses()
-        events["reaction_time"] = extractor.extract_reaction_times()
-
-        if task == "simplegng":
-            events["accuracy"] = extractor.extract_accuracies(
-                {
-                    "hit": "correct",
-                    "miss": "incorrect",
-                    "other": "correct",
-                    "false_alarm": "incorrect",
-                    "false alarm": "incorrect",
-                }
-            )
-            event_df = pd.DataFrame(events)
-        else:
-            events["accuracy"] = extractor.extract_accuracies(
-                {
-                    "hit": "correct",
-                    "miss": "incorrect",
-                    "other": "NaN",
-                    "false_alarm": "NaN",
-                    "false alarm": "NaN",
-                }
-            )
-            event_df = pd.DataFrame(events)
-            event_df.loc[
-                event_df["trial_type"].str.fullmatch(r".*Nogo.*"), "accuracy"
-            ] = _determine_complexgng_nogo_accuracy(event_df)
-            event_df.loc[
-                event_df["trial_type"].str.fullmatch(r".*Nogo.*"),
-                "n_preceeding_go_trials",
-            ] = pd.NA
-
-            mask = event_df["trial_type"].str.fullmatch(r".*Nogo.*")
-            final_number = [
-                int(re.search(r"(\d+(;)?)$", x).group(1).rstrip(";"))
-                for x in events["trial_type"]
-            ]
-            event_df.loc[mask, "n_preceeding_go_trials"] = np.array(final_number)[mask]
-            event_df.loc[
-                event_df["trial_type"].str.fullmatch(r".*Go.*"), "trial_type"
-            ] = "Go"
-            event_df.loc[
-                event_df["trial_type"].str.fullmatch(r".*Nogo.*"), "trial_type"
-            ] = "Nogo"
-
-        event_df["trial_type"] = event_df["trial_type"].apply(lambda x: x.lower())
-        event_df["trial_type_accuracy"] = (
-            event_df["trial_type"].astype(str) + "_" + event_df["accuracy"].astype(str)
-        )
-
-        # Drop if onset + duration exceeds 245 seconds
-        event_df = event_df[(event_df["onset"] + event_df["duration"]) <= 245]
 
         # Getting subject ID and organising files to get subject ID
         subject_id = re.search(r"(\d+).*-", log_file.name).group(1)
@@ -682,9 +685,7 @@ def _create_mtl_events_files(
                 f"neutral_{suffix}"
             ] * n
 
-            save_df_as_tsv(
-                event_df, dst_dir, subject_id, session_id, date, caller, task
-            )
+        save_df_as_tsv(event_df, dst_dir, subject_id, session_id, date, caller, task)
 
     return excel_files
 
