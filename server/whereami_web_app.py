@@ -5,16 +5,13 @@ from typing import Literal
 
 import matplotlib, matplotlib.pyplot as plt
 from bidsaid.logging import setup_logger
+from bidsaid.transforms import Orientation
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from nilearn import plotting
 
-from whereami_middleman import (
-    TemplateSpace,
-    MNI_BOUNDS,
-    run_pipeline,
-)
+from whereami_middleman import TemplateSpace, run_pipeline
 from _server_utils import check_rate_limit
 from whereami_podman import run_afni
 
@@ -27,13 +24,20 @@ PROGRESS = threading.BoundedSemaphore(5)
 
 app = FastAPI(title="WhereAmI Web Lookup")
 
+INPUT_BOUNDS = {
+    "x": (-100.0, 100.0),
+    "y": (-135.0, 135.0),
+    "z": (-120.0, 120.0),
+}
+
 
 class LookupParameters(BaseModel):
-    x: float = Field(ge=MNI_BOUNDS["x"][0], le=MNI_BOUNDS["x"][1])
-    y: float = Field(ge=MNI_BOUNDS["y"][0], le=MNI_BOUNDS["y"][1])
-    z: float = Field(ge=MNI_BOUNDS["z"][0], le=MNI_BOUNDS["z"][1])
+    x: float = Field(ge=INPUT_BOUNDS["x"][0], le=INPUT_BOUNDS["x"][1])
+    y: float = Field(ge=INPUT_BOUNDS["y"][0], le=INPUT_BOUNDS["y"][1])
+    z: float = Field(ge=INPUT_BOUNDS["z"][0], le=INPUT_BOUNDS["z"][1])
     template_space: TemplateSpace
     transform_method: Literal["Lancaster", "Brett"] = "Lancaster"
+    input_orientation: Orientation = "RAS"
 
 
 def to_base64(figure) -> str:
@@ -50,6 +54,7 @@ def cached_lookup(
     z: float,
     template_space: str,
     transform_method: str,
+    input_orientation: Orientation = "RAS",
 ) -> tuple[dict, list[float]]:
     if not PROGRESS.acquire(blocking=False):
         raise HTTPException(503, "Server is busy, try again soon.")
@@ -65,6 +70,7 @@ def cached_lookup(
                         None,
                         template_space,
                         transform_method,
+                        input_orientation=input_orientation,
                         query=run_afni,
                     )
                 )
@@ -110,6 +116,7 @@ def lookup(parameters: LookupParameters):
             parameters.z,
             parameters.template_space,
             parameters.transform_method,
+            parameters.input_orientation,
         )
 
         return {

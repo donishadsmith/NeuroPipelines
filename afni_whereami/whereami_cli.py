@@ -6,7 +6,8 @@ from typing import get_args
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent.parent / "server"))
 
-from whereami_middleman import TemplateSpace, run_pipeline
+from fastapi import HTTPException
+from whereami_middleman import Orientation, TemplateSpace, run_pipeline
 
 
 def _get_cmd_args():
@@ -20,7 +21,18 @@ def _get_cmd_args():
         required=True,
         nargs=3,
         type=float,
-        help="The coordinate in the selected template space.",
+        help="The X, Y, and Z coordinates in mm in the selected template space.",
+    )
+    parser.add_argument(
+        "--input_orientation",
+        dest="input_orientation",
+        required=False,
+        default="RAS",
+        choices=list(get_args(Orientation)),
+        help=(
+            "Positive directions of the X, Y, and Z axes. Coordinates are converted "
+            "to RAS before the lookup. Use RAS for AFNI LPI and LPS for AFNI RAI."
+        ),
     )
     parser.add_argument(
         "--dst_dir",
@@ -52,15 +64,20 @@ def _get_cmd_args():
 
 
 if __name__ == "__main__":
-    _get_cmd_args = _get_cmd_args()
-    args = _get_cmd_args.parse_args()
-    output_text, output, coordinate_transform_text, _ = run_pipeline(**vars(args))
+    parser = _get_cmd_args()
+    args = parser.parse_args()
 
-    if args.template_space != "MNI adult":
+    try:
+        output_text, output, coordinate_transform_text, _ = run_pipeline(**vars(args))
+    except HTTPException as error:
+        parser.error(error.detail)
+
+    if coordinate_transform_text != "Placeholder":
         print(coordinate_transform_text)
 
     if output:
-        for _, content in output.items():
-            print(f"File save to {content.get('afni_sphere_filename')}")
+        for content in output.values():
+            if sphere_filename := content.get("afni_sphere_filename"):
+                print(f"Plot saved to: {sphere_filename}")
 
     print(output_text)

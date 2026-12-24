@@ -4,7 +4,12 @@ from pathlib import Path
 from typing import Literal
 
 import numpy as np
-from bidsaid.transforms import talairach_to_mni, transform_coordinates
+from bidsaid.transforms import (
+    Orientation,
+    convert_to_ras,
+    talairach_to_mni,
+    transform_coordinates,
+)
 from fastapi import HTTPException
 
 BASE_DIR = Path(__file__).parent
@@ -91,27 +96,37 @@ def _check_mni_bounds(coordinate):
 
 
 def create_transform_text(
-    original_template_space, original_coordinate, coordinate, transform_method
+    original_template_space,
+    original_coordinate,
+    coordinate,
+    transform_method,
+    input_orientation="RAS",
 ):
-    if original_template_space == "MNI adult":
+    if original_template_space == "MNI adult" and input_orientation == "RAS":
         return "Placeholder"
 
     original_text = ", ".join(f"{value:g}" for value in original_coordinate)
     transformed_text = ", ".join(f"{value:g}" for value in coordinate)
 
+    if original_template_space == "MNI adult":
+        return (
+            f"Converted the original MNI adult coordinates ({original_text}) from "
+            f"{input_orientation} to RAS ({transformed_text})."
+        )
+
     if original_template_space == "Talairach":
         text = (
-            f"Transformed the original Talairach coordinates ({original_text}) to MNI space "
-            f"({transformed_text}) using the {transform_method} method."
+            f"Transformed the original Talairach coordinates ({original_text}) in {input_orientation} "
+            f"to MNI adult space ({transformed_text}) in RAS using the {transform_method} method."
         )
     else:
         cohort = to_cohort(original_template_space)
         text = (
-            f"Transformed the original MNI pediatric coordinates ({original_text}) to MNI adult space "
-            f"({transformed_text}) using a nonlinear registration (ANTs SyN) between the "
+            f"Transformed the original MNI pediatric coordinates ({original_text}) in {input_orientation} "
+            f"to MNI adult space ({transformed_text}) in RAS using a nonlinear registration (ANTs SyN) between the "
             f"MNIPediatricAsym {cohort} ({PEDIATRIC_AGE_RANGES[cohort]} years) and MNI152NLin2009cAsym templates. "
             "The adult-space coordinate is used for the AFNI lookup and 3D visualization, while figures drawn on the "
-            "pediatric template use the original coordinate."
+            "pediatric template use the pediatric coordinate in RAS."
         )
 
     return text
@@ -198,14 +213,19 @@ def identify_target(output_text):
 
 
 def create_figure_title(
-    template_space, plotting_coordinate, original_coordinate, content, transform_method
+    template_space,
+    plotting_coordinate,
+    original_coordinate,
+    content,
+    transform_method,
+    input_orientation="RAS",
 ):
     is_talairach = template_space == "Talairach"
     space_label = "MNI adult" if is_talairach else template_space
     plotting_text = ", ".join(f"{value:g}" for value in plotting_coordinate)
 
     title = (
-        f"{space_label} ({plotting_text}): "
+        f"{space_label} ({plotting_text}) RAS: "
         f"{content['label_text']} {content['label']} ({content['sphere_radius_text']})\n"
         f"{content['name']}"
     )
@@ -213,7 +233,7 @@ def create_figure_title(
     if is_talairach:
         original_text = ", ".join(f"{value:g}" for value in original_coordinate)
         title += (
-            f"\nconverted from Talairach ({original_text}) "
+            f"\nconverted from Talairach ({original_text}) in {input_orientation} orientation "
             f"using the {transform_method} method"
         )
 
@@ -225,6 +245,7 @@ def run_pipeline(
     plot_dst_dir,
     template_space,
     transform_method="Lancaster",
+    input_orientation: Orientation = "RAS",
     query=None,
 ):
     import nibabel as nib, matplotlib.pyplot as plt
@@ -239,13 +260,16 @@ def run_pipeline(
     cohort = to_cohort(template_space)
     original_coordinate = [mni_coordinate[0], mni_coordinate[1], mni_coordinate[2]]
 
-    lookup_coordinate = to_mni_adult(mni_coordinate, template_space, transform_method)
-
-    if is_talairach:
-        _check_mni_bounds(lookup_coordinate)
+    ras_coordinate = convert_to_ras(mni_coordinate, input_orientation).tolist()
+    lookup_coordinate = to_mni_adult(ras_coordinate, template_space, transform_method)
+    _check_mni_bounds(lookup_coordinate)
 
     coordinate_transform_text = create_transform_text(
-        template_space, original_coordinate, lookup_coordinate, transform_method
+        template_space,
+        original_coordinate,
+        lookup_coordinate,
+        transform_method,
+        input_orientation,
     )
 
     response = (
@@ -262,7 +286,7 @@ def run_pipeline(
 
     output = {}
 
-    plotting_coordinate = lookup_coordinate if is_talairach else mni_coordinate
+    plotting_coordinate = lookup_coordinate if is_talairach else ras_coordinate
 
     for atlas, content in target_dict.items():
         sphere_radius = content["sphere_radius"]
@@ -297,6 +321,7 @@ def run_pipeline(
                     original_coordinate,
                     content,
                     transform_method,
+                    input_orientation,
                 ),
                 fontsize=14,
                 wrap=True,

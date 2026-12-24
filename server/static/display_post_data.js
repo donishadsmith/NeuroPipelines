@@ -15,6 +15,7 @@ const VIEWER = /** @type {HTMLElement} */ (document.getElementById("viewer"));
 const TEMPLATE_SPACE = /** @type {HTMLSelectElement} */ (document.getElementById("template_space"));
 const TRANSFORM_METHOD = /** @type {HTMLSelectElement} */ (document.getElementById("transform_method"));
 const TRANSFORM_FIELD = /** @type {HTMLCollectionOf<HTMLElement>} */ (document.getElementsByClassName("transform_method_field"));
+const INPUT_ORIENTATION = /** @type {HTMLSelectElement} */ (document.getElementById("input_coordinate"));
 
 /** @type {boolean} */
 let SUBMISSION_IN_PROGRESS = false;
@@ -26,17 +27,19 @@ class PostRequest {
      * @param {number} z
      * @param {string} template_space
      * @param {string} transform_method
+     * @param {string} input_orientation
      */
-    constructor(x, y, z, template_space, transform_method) {
+    constructor(x, y, z, template_space, transform_method, input_orientation) {
         this.x = x;
         this.y = y;
         this.z = z;
         this.template_space = template_space;
         this.transform_method = transform_method;
+        this.input_orientation = input_orientation;
     }
 
     display() {
-        console.log(`X: ${this.x}; Y: ${this.y} Z: ${this.z}; Coordinate Space: ${this.template_space}; Transform Method: ${this.transform_method}`);
+        console.log(`X: ${this.x}; Y: ${this.y} Z: ${this.z}; Coordinate Space: ${this.template_space}; Transform Method: ${this.transform_method}; Input Orientation: ${this.input_orientation}`);
     }
 
     /**
@@ -48,7 +51,8 @@ class PostRequest {
             y: this.y,
             z: this.z,
             template_space: this.template_space,
-            transform_method: this.transform_method
+            transform_method: this.transform_method,
+            input_orientation: this.input_orientation
         }
     }
 }
@@ -133,16 +137,18 @@ async function render_content(post_request, response, error_message) {
             TRANSFORM_TITLE.textContent = "MNI pediatric coordinate to MNI adult coordinate";
         } else if (post_request.template_space === "Talairach") {
             TRANSFORM_TITLE.textContent = "Talairach coordinate to MNI adult coordinate";
+        } else if (post_request.input_orientation !== "RAS") {
+            TRANSFORM_TITLE.textContent = "MNI adult coordinate in RAS orientation";
         }
 
         TRANSFORM_TEXT.textContent = body.coordinate_transform_text !== "Placeholder" ? body.coordinate_transform_text : "";
 
         const lookup_text = body.lookup_coordinate.join(", ");
-        const is_converted = post_request.template_space !== "MNI adult";
+        const is_converted = post_request.template_space !== "MNI adult" || post_request.input_orientation !== "RAS";
 
         let converted_text = "";
         if (is_converted) {
-            converted_text = `converted from ${post_request.template_space} (${post_request.x}, ${post_request.y}, ${post_request.z})`;
+            converted_text = `converted from ${post_request.template_space} (${post_request.x}, ${post_request.y}, ${post_request.z}) in ${post_request.input_orientation} orientation`;
 
             if (post_request.template_space === "Talairach") {
                 converted_text += ` using the ${post_request.transform_method} method`;
@@ -223,6 +229,7 @@ async function handle_submission(press) {
         /** @type {HTMLInputElement} */ (document.getElementById("z")).valueAsNumber,
         /** @type {HTMLSelectElement} */ (TEMPLATE_SPACE).value,
         /** @type {HTMLSelectElement} */ (TRANSFORM_METHOD).value,
+        INPUT_ORIENTATION.value,
     );
 
     post_request.display();
